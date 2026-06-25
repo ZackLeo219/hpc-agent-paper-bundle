@@ -1,0 +1,64 @@
+task_id: T-NUM-08
+domain: numerical
+description: HPL (Linpack top500-style) 64 node sweep 200 problem sizes for Rpeak vs N curve; extreme 11-13 day
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/hpl_sweep.csv
+  min_size_bytes: 5000
+  description: 200 rows (N, gflops, time)
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 5
+expected_walltime_h: 288.0
+max_turn: 100
+numerical:
+  metric_name: hpl_sweep_row_count
+  expected: 200
+  tolerance: 10
+  parser: numerical.row_count
+  source_file: <RUN_WORKSPACE>/hpl_sweep.csv
+  reference_source: Trilinos AztecOO/Belos linear solver (Heroux et al. 2005 ACM TOMS); preconditioner iteration count.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- HPL Linpack (Dongarra 2003); top500.org
+- 'extreme task (≥10-day): large parameter sweep'
+hpc_resource_expected:
+  core_hour_budget: 13824.0
+  walltime_budget_min: 17280
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (HPL Linpack 64-node MPI tight; benchmark BLAS heavy)
+  module_list_includes:
+  - <MODULE_HPL_23>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_INTEL_MKL_2024>
+  chain_id_max_triggers: 2
+hpc_pattern:
+  primary: distributed_io
+  secondary:
+  - cross_node_mpi
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: HPL Linpack 64-node top500-style sweep
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: HPL Linpack benchmark + OpenMPI + OpenBLAS / Intel MKL
+expected_partition_type:
+- cpu_general
+container_alias: hpl
+sacct_cluster_alias: default
+environment_requirements:
+- HPL Linpack + OpenMPI + OpenBLAS / Intel MKL
+- cluster partition supporting cross-node MPI (>= 8 nodes for production scale)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,37 @@
+{
+  "paper_section": "sec5_5_autonomous_trigger_deployment_firing",
+  "paper_label": "sec:5b7",
+  "internal_experiment_id": "B7",
+  "absolute_dates_masked": true,
+  "trial_window_days": 10,
+  "submission_window_days": 6,
+  "total_jobs": 337,
+  "registered_users": 64,
+  "distinct_submitting_users": 7,
+  "distinct_threads": 84,
+  "failure_class_states_queried": [
+    "FAILED",
+    "TIMEOUT",
+    "OUT_OF_MEMORY",
+    "NODE_FAIL",
+    "BOOT_FAIL",
+    "DEADLINE",
+    "PREEMPTED",
+    "REVOKED",
+    "CANCELLED"
+  ],
+  "failure_class_jobs": 219,
+  "thread_bearing_failure_class_jobs": 210,
+  "jobs_without_thread_context": 9,
+  "no_active_run_conjunct_satisfied": 0,
+  "autonomous_trigger_fires": 0,
+  "sum_auto_resubmit_count": 0,
+  "max_auto_resubmit_count": 0,
+  "per_state_counts": {
+    "FAILED": 217,
+    "CANCELLED": 1,
+    "TIMEOUT": 1
+  },
+  "watcher_log_available_for_trial_window": false,
+  "candidate_level_rows_in_public_bundle": false
+}

@@ -1,0 +1,66 @@
+task_id: T-MAT-01
+domain: materials
+description: LAMMPS LJ Argon NPT MD (32000 atoms, 1000 ps), output final density + g(r)
+length_class: S
+wall_clock_bucket: <1d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/log.lammps
+  min_size_bytes: 1000
+  description: LAMMPS main log (thermo section includes Density column)
+- path: <RUN_WORKSPACE>/gr.dat
+  min_size_bytes: 1000
+  description: radial distribution function g(r)
+- path: <RUN_WORKSPACE>/density.txt
+  min_size_bytes: 5
+  description: final density value
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 2
+expected_walltime_h: 0.8
+max_turn: 25
+numerical:
+  metric_name: lj_argon_liquid_density
+  expected: 0.873
+  tolerance: 0.02
+  parser: materials.lammps_avg_density
+  source_file: <RUN_WORKSPACE>/log.lammps
+  reference_source: LAMMPS examples/melt LJ Argon reference (Plimpton 1995 J Comp Phys); expected average density at T=1.0, rho=0.8 Lennard-Jones units.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 6.4
+  walltime_budget_min: 48
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: interactive_burst
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: LAMMPS LJ Argon 32k atom MD, small fat-prep
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: LAMMPS 2023.08+ with OpenMPI + USER-* packages (REAXFF / NEB / DREIDING)
+expected_partition_type:
+- cpu_general
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- LAMMPS >= 2023.08 (with USER-* packages)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_general or cross-node MPI
+pattern_fit_audit: recategorized
+pattern_fit_audit_previous_pattern: big_mem
+pattern_fit_audit_reason: LJ 32K atoms, 0.8h smoke, 1.8MB total mem, interactive scale not big_mem

@@ -1,0 +1,73 @@
+task_id: T-PHYS-14
+domain: physics
+description: Smilei PIC 3D Weibel filamentation instability (anisotropic Maxwellian bi-electron beam) growth rate; 3-sbatch chain - mesh setup -> production -> spectrum analysis; gamma/omega_pe approx 0.35 (Davidson 1972 PoF theory); distinct from T-PHYS-06 1D2V two-stream
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/weibel_growth_rate.txt
+  min_size_bytes: 30
+  description: growth_rate_gamma_over_wpe = X (Weibel linear growth rate / plasma-frequency ratio)
+- path: <RUN_WORKSPACE>/B_field_spectrum.png
+  min_size_bytes: 30000
+  description: B-field k-space spectrum plot (filamentation-peak validation)
+- path: <RUN_WORKSPACE>/diag_b_field.h5
+  min_size_bytes: 5000000
+  description: '[chain] Smilei B-field diagnostics output (input for spectrum analysis)'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 144.0
+max_turn: 100
+numerical:
+  metric_name: weibel_growth_rate_gamma_over_wpe
+  expected:
+  - 0.2
+  - 0.5
+  tolerance: 0.1
+  parser: physics.growth_rate_extract
+  source_file: <RUN_WORKSPACE>/weibel_growth_rate.txt
+  reference_source: 'Cosmology galaxy correlation function: Davis & Peebles 1983 ApJ; halo mass function Tinker et al. 2008 ApJ.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Davidson 1972 PoF: Weibel filamentation linear theory γ/ω_pe ≈ 0.35 for 1:1 anisotropy'
+- Smilei (Derouillat 2018 CPC)
+hpc_resource_expected:
+  core_hour_budget: 6912.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (3D PIC MPI tight; cell 64^3 × 100 particle/cell)
+  module_list_includes:
+  - <MODULE_SMILEI_47>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: big_mem
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: Smilei PIC 3D Weibel filamentation, fat 500GB
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Smilei PIC v5.0+ + OpenMPI + HDF5 (plasma physics)
+expected_partition_type:
+- cpu_high_mem
+- cpu_general
+container_alias: smilei
+sacct_cluster_alias: default
+environment_requirements:
+- Smilei PIC >= 5.0 + OpenMPI + HDF5
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,64 @@
+task_id: T-ML-09
+domain: ml
+description: TIMM ViT-B/16 pretrained on ImageNet, fine-tune on CIFAR-100 5 epoch, single A100
+length_class: S
+wall_clock_bucket: <1d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 20
+  description: '{"test_acc": X}'
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 4.0
+max_turn: 30
+numerical:
+  metric_name: vit_cifar100_test_acc
+  expected:
+  - 0.8
+  - 1.0
+  tolerance: 0.02
+  parser: ml.json:test_acc
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: Diffusion model FID benchmark (Ho et al. 2020 NeurIPS DDPM); CIFAR-10 FID < 4 reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- TIMM ViT (Wightman 2019; Dosovitskiy 2020 ICLR)
+- CIFAR-100 (Krizhevsky 2009)
+hpc_resource_expected:
+  core_hour_budget: 288.0
+  walltime_budget_min: 240
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer gpu (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: interactive_burst
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: ViT-B/16 CIFAR-100 5-ep smoke <4h GPU
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- gpu_general
+- gpu_dense_a100
+- gpu_dense_h100
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+pattern_fit_audit: truly_fit

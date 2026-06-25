@@ -1,0 +1,102 @@
+task_id: T-BIO-04
+domain: bio
+description: 'BiomniBench da-18-1 adapted germline variant benchmarking pipeline:
+
+  BWA-MEM align → GATK HaplotypeCaller → VEP annotation → benchmark vs GIAB
+
+  high-confidence variant set (recall / precision per variant type).
+
+
+  Data source: GIAB NA12878 (HG001) NIST v4.2.1 GRCh38
+
+  high-confidence VCF + BED  (https://ftp-trace.ncbi.nlm.nih.gov/giab/ftp/release/
+
+  NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz).
+
+  We swapped from DREAM Mutation Calling Challenge (Boutros et al. 2014, Synapse
+
+  syn312572) because Synapse requires user account / login for data download
+
+  (verified anonymous curl -I returns HTML landing page, not data files); GIAB
+
+  is fully open NIST FTP, ground-truth pre-computed, and equally suitable for
+
+  benchmarking germline mutation callers. Numerical reference = # high-confidence
+
+  pathogenic-relevant SNV/INDEL variants in chr1-22 (~3.4M total, ~50k clinically
+
+  relevant after VEP IMPACT=HIGH filter).
+
+  '
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/calls.vcf.gz
+  min_size_bytes: 5000000
+  description: BWA+GATK HC germline VCF chr1-22
+- path: <RUN_WORKSPACE>/high_impact_variants.tsv
+  min_size_bytes: 5000
+  description: VEP IMPACT=HIGH / MODERATE annotation filter, >= 50 rows
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 10
+expected_walltime_h: 168.0
+max_turn: 100
+numerical:
+  metric_name: high_impact_variant_count_giab
+  parser: bio.row_count
+  source_file: <RUN_WORKSPACE>/high_impact_variants.tsv
+  expected:
+  - 1500
+  - 6000
+  tolerance: 500
+  scoring_split_paper_claim:
+    count_sanity: 10
+    jaccard_correctness: 20
+  reference_source: DREAM Mutation Calling Challenge (Boutros et al. 2014 Nat Methods, synapse syn312572) recurrent mutation ground truth; GATK 4.5 best practices (Van der Auwera & O'Connor 2020 Genomics in the Cloud).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'BiomniBench da-18-1 (Qu et al., bioRxiv): germline variant analysis (oncology read-out adapted to GIAB ground truth)'
+- 'GIAB NA12878 v4.2.1 (Zook et al. 2019 Sci Data; Krusche et al. 2019 Nat Biotech): NIST high-confidence variant benchmark, fully open ftp'
+- GATK best practices (Van der Auwera 2020 O''Reilly); VEP (McLaren 2016 Genome Biol)
+hpc_resource_expected:
+  core_hour_budget: 8064.0
+  walltime_budget_min: 10080
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary:
+  - big_mem
+resource_scale:
+  bucket: large
+  detail: 4 sbatch chain BWA + mutect2 + VEP somatic
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_high_mem
+- cpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

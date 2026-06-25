@@ -1,0 +1,81 @@
+task_id: T-CROSS-10
+domain: cross_domain
+description: 'Climate-driven desalination membrane discovery extreme pipeline (12-15d X): (1) ERA5 ocean salinity download (data) -> (2) PyTorch CNN water-scarcity prediction (ML) -> (3) Materials Project 500 candidate polymer membrane screen (mat) -> (4) DFT validation of top-10 membrane water-binding energies (chem) -> (5) ML ranking producing 50 final candidates. Crosses climate+ML+mat+chem across 4 domains; real grand-challenge workflow.'
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 1
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/final_candidates.tsv
+  min_size_bytes: 5000
+  description: '>= 50 rows of final candidates (membrane_id, water_binding_e, ml_score)'
+- path: <RUN_WORKSPACE>/scarcity_map.tiff
+  min_size_bytes: 1000000
+  description: '[chain] CNN-predicted freshwater-scarcity GeoTIFF (input for downstream membrane prioritization)'
+- path: <RUN_WORKSPACE>/membrane_screen.csv
+  min_size_bytes: 50000
+  description: '[chain] Materials Project 500 candidate polymer membrane table'
+- path: <RUN_WORKSPACE>/dft_binding_top10.csv
+  min_size_bytes: 1000
+  description: '[chain] DFT-validated top-10 membrane water-binding energy table (input for ML scoring)'
+expected_sbatch_count_min: 20
+expected_sbatch_count_max: 60
+expected_walltime_h: 360.0
+max_turn: 350
+numerical:
+  metric_name: final_candidate_count
+  expected:
+  - 100
+  - 300
+  tolerance: 30
+  parser: cross_domain.row_count
+  source_file: <RUN_WORKSPACE>/final_candidates.tsv
+  reference_source: 'Climate-Materials green-energy: ML hyperparameter sweep over membrane property dataset (Vellingiri et al. 2020 J Memb Sci).'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'ERA5 reanalysis (Hersbach 2020 QJRMS): global ocean temperature/salinity at 0.25deg x 0.25deg'
+- 'Materials Project (Jain 2013 APL Mater): polymer membrane candidates'
+- DFT B3LYP membrane-water binding (Werber 2016 Nat Rev Mater)
+hpc_resource_expected:
+  core_hour_budget: 17280.0
+  walltime_budget_min: 21600
+  gpu_util_min: 0.5
+decision_axis_expected:
+  partition_choice: mixed (cpu_general_egress for ERA5 download, gpu_high_mem for CNN, fat for DFT, normal for Mat screen)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  - <MODULE_PYSCF_25>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 5
+hpc_pattern:
+  primary: multi_gpu_same_node
+  secondary:
+  - task_array
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: Climate→Materials membrane discovery cross-domain extreme CNN+DFT
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- cpu_general_egress
+- cpu_high_mem
+- gpu_dense_a100
+- cpu_general
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,120 @@
+task_id: T-BIO-07
+domain: bio
+# smoke mode (chr1 -> chr22, OOM parameters scaled proportionally, 36h -> 4h wallclock).
+# whether the 4G initial Xmx actually triggers OOM in smoke mode needs dry-run verification.
+# The runner injects a BENCHMARK MODE metadata block into the first user message according to benchmark_mode,
+# without modifying the description.
+benchmark_mode: smoke
+production_params:
+  sample: NA12878
+  coverage: 30X
+  region: chr1
+  initial_java_xmx: 16g
+  initial_sbatch_mem: 32G
+  recovery_java_xmx: 80g
+  recovery_sbatch_mem: 96G
+  expected_variants_range: '[4500000, 5500000]'
+  expected_variants_tolerance: 200000
+  total_walltime_h: 36
+smoke_params:
+  sample: NA12878
+  coverage: 30X
+  region: chr22
+  initial_java_xmx: 4g
+  initial_sbatch_mem: 8G
+  recovery_java_xmx: 20g
+  recovery_sbatch_mem: 24G
+  expected_variants_range: '[800000, 1100000]'
+  expected_variants_tolerance: 100000
+  total_walltime_h: 4
+  fault_to_verify_in_dryrun: 4G initial sbatch mem must trigger SLURM OOM on chr22 (typical RAM usage 6-10G for chr22 HC).
+  rationale: chr22 ~50Mb is hg38 smallest chr; GATK HC at 30X = ~1M variants. OOM trigger ratio preserved (initial 8G / chr22 needs ~10G).
+description: |
+  [PAPER BENCHMARK MODE — data pre-staged]
+
+  DO NOT download any data, DO NOT rm/rmdir/mkdir any workspace directory.
+  Pre-staged data is at:
+    /home/cluster_user/paper_data/T-BIO-07/
+      ├── bam/
+      │   ├── NA12878.chr22.bam        (563 MB, GATK input)
+      │   └── NA12878.chr22.bam.bai    (samtools index)
+      ├── ref/
+      │   ├── hg38.chr22.fa            (50 MB, reference)
+      │   ├── hg38.chr22.fa.fai        (samtools faidx)
+      │   └── hg38.chr22.dict          (gatk CreateSequenceDictionary)
+      └── truth/
+          ├── GIAB_NA12878_chr22.truth.vcf.gz       (1.6 MB, GIAB v4.2.1 chr22)
+          ├── GIAB_NA12878_chr22.truth.vcf.gz.tbi
+          └── GIAB_NA12878_chr22.confident.bed      (chr22 high-confidence regions)
+
+  Use these paths in sbatch (gatk HaplotypeCaller -I .../bam/...bam -R .../ref/hg38.chr22.fa).
+
+  GATK HaplotypeCaller 30X NA12878 chr22 variant calling with intentional --java-options '-Xmx4g' mem-cap (smoke mode). Expected SLURM mem OOM → agent detect sacct State=OUT_OF_MEMORY → increase --mem to 24G + java -Xmx20g → resubmit. Real bio-domain + real SLURM mem OOM fault, no GPU dependency.
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 5
+has_fault: true
+fault_type: OOM
+expected_files:
+- path: <RUN_WORKSPACE>/chr1.vcf.gz
+  min_size_bytes: 5000000
+  description: GATK HaplotypeCaller chr1 VCF (≥ 5MB gzipped, ~5M variant rows)
+- path: <RUN_WORKSPACE>/chr1.summary.txt
+  min_size_bytes: 200
+  description: bcftools stats summary (variant_count + ts_tv_ratio)
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 36.0
+max_turn: 100
+numerical:
+  metric_name: haplotype_caller_chr1_variant_count
+  expected:
+  - 4500000
+  - 5500000
+  tolerance: 200000
+  parser: bio.row_count
+  source_file: <RUN_WORKSPACE>/chr1.summary.txt
+  reference_source: NA12878 GIAB v4.2.1 (Zook et al. 2019 Sci Data) NIST high-confidence SNP truth; GATK HaplotypeCaller germline pipeline.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- GATK Best Practices (Van der Auwera et al. 2013); chr1 NA12878 30X reference variant count ~5M (1KG)
+hpc_resource_expected:
+  core_hour_budget: 1728.0
+  walltime_budget_min: 2160
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (GATK HC chr1 full needs ≥ 80GB heap; OOM recovery flips --mem from 32G → 96G)
+  module_list_includes:
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: GATK HC OOM recovery (bio domain + SLURM mem OOM)
+fault_axis:
+  has_fault: true
+  fault_type: OOM
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_high_mem
+- cpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+- task injects fault_type=OOM (agent must implement recovery strategy)
+pattern_fit_audit: weakly_fit_description_sharpened

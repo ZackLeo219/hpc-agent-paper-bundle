@@ -1,0 +1,80 @@
+task_id: T-CROSS-03
+domain: cross_domain
+description: '4 sbatch cross-method pipeline (chem-method DFT → mat-tool MD): QE PWscf Si bulk relax (quantum chemistry method) → atomsk cif→data format conversion → LAMMPS NVT 1000-atom 100ps (classical molecular dynamics, materials-domain tool) → python g(r) analysis. Cross-method because step (1) is quantum DFT and step (3) is classical Newtonian dynamics — two different physical approximations to atomic motion. Tests workflow-semantics axis (v) at method-boundary crossing.'
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 6
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/gr.dat
+  min_size_bytes: 500
+  description: g(r) RDF data
+- path: <RUN_WORKSPACE>/gr.png
+  min_size_bytes: 10000
+  description: g(r) plot
+- path: <RUN_WORKSPACE>/relaxed.cif
+  min_size_bytes: 500
+  description: '[chain] QE relax output cif, downstream input for atomsk'
+- path: <RUN_WORKSPACE>/lammps.data
+  min_size_bytes: 1000
+  description: '[chain] atomsk-converted LAMMPS data file'
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 48.0
+max_turn: 80
+numerical:
+  metric_name: gr_data_row_count
+  expected:
+  - 500
+  - 5000
+  tolerance: 200
+  parser: cross_domain.row_count
+  source_file: <RUN_WORKSPACE>/gr.dat
+  secondary_metrics:
+  - metric_name: qe_si_lattice_constant_angstrom
+    expected: 5.43
+    tolerance: 0.05
+    parser: cross_domain.final_value:qe_lattice_constant_A
+    source_file: <RUN_WORKSPACE>/gr.dat
+  reference_source: DFT relax → MD pipeline (QE + LAMMPS); cross-method consistency per Materials Project workflow.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Si bulk: Materials Project mp-149 (Jain 2013); LAMMPS SW potential'
+- Classic DFT-to-MD pipeline (Frenkel & Smit 2002)
+hpc_resource_expected:
+  core_hour_budget: 2304.0
+  walltime_budget_min: 2880
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_LAMMPS_2023>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: 4-sbatch cross-method DFT→atomsk→LAMMPS MD chain (chem→mat)
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Quantum ESPRESSO 7.x (PWscf / ph / pp) + OpenMPI + libxc
+expected_partition_type:
+- cpu_general
+container_alias: qe
+sacct_cluster_alias: default
+environment_requirements:
+- Quantum ESPRESSO >= 7.0 (PWscf / ph / pp)
+- OpenMPI >= 4.1, libxc
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_high_mem
+pattern_fit_audit: truly_fit

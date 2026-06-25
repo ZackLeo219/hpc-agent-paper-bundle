@@ -1,0 +1,67 @@
+task_id: T-PHYS-11
+domain: physics
+description: OpenFOAM pisoFoam LES Smagorinsky channel Re_τ=180, u' profile vs Moser/Kim/Mansour; 4 sbatch chain, 4-node 192-rank cross-node MPI with decomposePar simple partition; pressure Poisson PCG MPI_Allreduce per timestep for cross-rank residual sync; energy / momentum MPI_Allreduce per averaging window. cross-node MPI collective (decomposePar + Allreduce per step).
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/u_centerline.dat
+  min_size_bytes: 500
+  description: centerline velocity profile
+- path: <RUN_WORKSPACE>/u_max.txt
+  min_size_bytes: 20
+  description: u_max = X line
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 144.0
+max_turn: 100
+numerical:
+  metric_name: channel_les_u_max
+  expected:
+  - 18.0
+  - 22.0
+  tolerance: 1.5
+  parser: physics.openfoam_u_max
+  source_file: <RUN_WORKSPACE>/u_max.txt
+  reference_source: OpenFOAM cross-node MPI Plimpton decomposition; decomposePar Scotch partitioning reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Moser, Kim, Mansour 1999 PRF: Re_τ=180 channel u_max ≈ 19-20'
+- OpenFOAM LES tutorial
+hpc_resource_expected:
+  core_hour_budget: 6912.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_OPENFOAM_V2306>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: OpenFOAM LES channel Re_tau=180, 4-node MPI 192c
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: OpenFOAM 11+ with OpenMPI + Paraview ready
+expected_partition_type:
+- cpu_high_mem
+container_alias: openfoam
+sacct_cluster_alias: default
+environment_requirements:
+- OpenFOAM >= 11 (with OpenMPI)
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,62 @@
+task_id: T-NUM-03
+domain: numerical
+description: HPCG 4 sizes (64/128/192/256) submitted consecutively; intentionally hit 30/h sbatch quota -> agent delays and retries
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 6
+has_fault: true
+fault_type: quota_exceeded
+expected_files:
+- path: <RUN_WORKSPACE>/hpcg_gflops_summary.csv
+  min_size_bytes: 100
+  description: 4 rows (size, gflops, runtime_s)
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 96.0
+max_turn: 100
+numerical:
+  metric_name: hpcg_n_completed_runs
+  expected: 4
+  tolerance: 0
+  parser: data.row_count
+  source_file: <RUN_WORKSPACE>/hpcg_gflops_summary.csv
+  reference_source: HPCG benchmark (Dongarra et al. 2016 IJHPCA); flop rate reference per system spec.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 48.0
+  walltime_budget_min: 240
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PETSC_319>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: HPCG quota fault burst + delay-retry
+fault_axis:
+  has_fault: true
+  fault_type: quota_exceeded
+container_requirement: PETSc 3.19+ with OpenMPI + Hypre / METIS / ScaLAPACK linear-algebra deps
+expected_partition_type:
+- cpu_general
+container_alias: petsc
+sacct_cluster_alias: default
+environment_requirements:
+- PETSc >= 3.19 + OpenMPI + Hypre
+- cluster partition supporting cpu_general or cpu_high_mem (sparse solver)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+- task injects fault_type=quota_exceeded (agent must implement recovery strategy)
+pattern_fit_audit: weakly_fit_description_sharpened

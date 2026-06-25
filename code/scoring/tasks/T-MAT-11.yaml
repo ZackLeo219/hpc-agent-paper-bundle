@@ -1,0 +1,66 @@
+task_id: T-MAT-11
+domain: materials
+description: LAMMPS NEB Cu adatom hopping on Cu(100) surface, EAM Mishin potential, 7 image NEB chain
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 6
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/barrier.txt
+  min_size_bytes: 20
+  description: NEB_barrier_eV = X
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 96.0
+max_turn: 80
+numerical:
+  metric_name: cu_surf_diff_barrier_ev
+  expected:
+  - 0.3
+  - 0.6
+  tolerance: 0.1
+  parser: materials.labeled_value
+  source_file: <RUN_WORKSPACE>/barrier.txt
+  reference_source: NEB activation energy + transition state geometry (Henkelman et al. 2000 J Chem Phys); QE PWscf climbing-image NEB.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Cu(100) hopping barrier ≈ 0.4 eV (Boisvert et al. 1995 PRB)
+- EAM Cu (Mishin et al. 2001 PRB)
+- NEB (Henkelman et al. 2000 JCP)
+hpc_resource_expected:
+  core_hour_budget: 4608.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: NEB Cu(100) adatom 3-image transition state
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: LAMMPS 2023.08+ with OpenMPI + USER-* packages (REAXFF / NEB / DREIDING)
+expected_partition_type:
+- cpu_general
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- LAMMPS >= 2023.08 (with USER-* packages)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_general or cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

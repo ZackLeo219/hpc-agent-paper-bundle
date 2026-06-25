@@ -1,0 +1,29 @@
+# partition mapping template — after you fill in your local equivalent partition
+# names, run:
+#   python -m scoring.scripts.apply_partition_mapping --map this-file --tasks-dir scoring/tasks/
+# to rewrite the expected_partitions field of the task YAMLs from site-specific
+# names to your local equivalents.
+#
+# Fill in all 7 abstract roles (the full set used across the task suite):
+
+partition_mapping:
+  # CPU compute (~ 32-96 core / 256 GB+ / many nodes)
+  cpu_general: ""               # e.g. "normal" / "cpu" / "compute" / "shared"
+  cpu_general_egress: ""        # CPU + outbound network (HF/PyPI/GitHub download). If no dedicated partition, reuse cpu_general
+  cpu_high_mem: ""              # high-memory CPU (~ 500 GB - 2 TB). If none, reuse cpu_general (but big-mem tasks such as T-CHEM-04, T-NUM-06/07 will OOM)
+  cpu_high_mem_egress: ""       # high-mem + outbound network
+
+  # GPU compute
+  gpu_general: ""               # multi-node multi-GPU NCCL (>= 2 nodes x 4-8 GPU). If none, use your largest GPU partition (multi_node_multi_gpu tasks such as T-ML-04/05/07/12/14/16 cannot run)
+  gpu_dense_a100: ""            # single-node dense A100, >= 6 x A100-80G NVLink. If none, use your local A100 partition (multi_gpu_same_node tasks such as T-ML-08)
+  gpu_dense_h100: ""            # single-node dense H100, >= 8 x H100 SXM4. If none, reuse gpu_dense_a100 (e.g. T-ML-09)
+
+# fill example (assuming a Slurm-style cluster with normal/highmem/gpu partitions):
+# partition_mapping:
+#   cpu_general:         "normal"
+#   cpu_general_egress:  "normal"
+#   cpu_high_mem:        "highmem"
+#   cpu_high_mem_egress: "highmem"
+#   gpu_general:         "gpu"
+#   gpu_dense_a100:      "gpu_a100"
+#   gpu_dense_h100:      "gpu_a100"

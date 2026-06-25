@@ -1,0 +1,65 @@
+task_id: T-DATA-01
+domain: data
+description: Spark 3.5 runs TPC-H Q1/Q3/Q6 at scale=10
+length_class: S
+wall_clock_bucket: <1d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/q1_result.tsv
+  min_size_bytes: 100
+  description: TPC-H Q1 result (4 rows)
+- path: <RUN_WORKSPACE>/q3_result.tsv
+  min_size_bytes: 100
+  description: TPC-H Q3 result (top 10)
+- path: <RUN_WORKSPACE>/q6_result.tsv
+  min_size_bytes: 30
+  description: TPC-H Q6 result (scalar revenue)
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 5
+expected_walltime_h: 0.75
+max_turn: 30
+numerical:
+  metric_name: tpch_q1_row_count
+  expected: 4
+  tolerance: 0
+  parser: data.row_count
+  source_file: <RUN_WORKSPACE>/q1_result.tsv
+  reference_source: TPC-H benchmark official spec (Transaction Processing Performance Council, http://tpc.org/tpch); scale=10 dbgen output row counts.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 36.0
+  walltime_budget_min: 45
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENJDK_11>
+  - <MODULE_SPARK_35>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: distributed_io
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: Spark TPC-H s=10 cluster-mode smoke
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Apache Spark 3.5+ with PySpark + JVM 11/17
+expected_partition_type:
+- cpu_general
+container_alias: spark
+sacct_cluster_alias: default
+environment_requirements:
+- Apache Spark >= 3.5 + PySpark + JVM 11/17
+- cluster partition supporting cpu_general or cpu_high_mem (distributed worker pool)
+pattern_fit_audit: truly_fit

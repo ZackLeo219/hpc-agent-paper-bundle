@@ -1,0 +1,64 @@
+task_id: T-PHYS-09
+domain: physics
+description: OpenFOAM 2D incompressible cylinder Re=200 transient simulation, Strouhal number St ≈ 0.197; 3 sbatch chain
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/strouhal.txt
+  min_size_bytes: 20
+  description: St = X line
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 36.0
+max_turn: 60
+numerical:
+  metric_name: cyl_re200_strouhal
+  expected:
+  - 0.18
+  - 0.21
+  tolerance: 0.02
+  parser: physics.labeled_value
+  source_file: <RUN_WORKSPACE>/strouhal.txt
+  reference_source: GROMACS lysozyme MD tutorial (Lemkul 2018 LiveCoMS); RMSD < 0.3 nm for stable structure.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Williamson 1996 ARFM: Re=200 St ≈ 0.197'
+- OpenFOAM tutorial cylinder
+hpc_resource_expected:
+  core_hour_budget: 1728.0
+  walltime_budget_min: 2160
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_OPENFOAM_V2306>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: mid
+  detail: OpenFOAM cylinder Re=200 transient 3-sbatch
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: OpenFOAM 11+ with OpenMPI + Paraview ready
+expected_partition_type:
+- cpu_general
+container_alias: openfoam
+sacct_cluster_alias: default
+environment_requirements:
+- OpenFOAM >= 11 (with OpenMPI)
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+pattern_fit_audit: weakly_fit_description_sharpened

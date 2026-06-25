@@ -1,0 +1,63 @@
+task_id: T-CHEM-03
+domain: chem
+description: QM9 1000-molecule B3LYP/6-31G(d) HOMO/LUMO/dipole, MAE vs QM9 reference
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/predictions.csv
+  min_size_bytes: 50000
+  description: 1000 rows (mol_id, HOMO, LUMO, dipole)
+- path: <RUN_WORKSPACE>/mae_summary.txt
+  min_size_bytes: 50
+  description: HOMO/LUMO/dipole MAE summary (with 'HOMO_MAE = X' row)
+expected_sbatch_count_min: 30
+expected_sbatch_count_max: 60
+expected_walltime_h: 36.0
+max_turn: 80
+numerical:
+  metric_name: qm9_homo_mae_hartree
+  expected: 0.005
+  tolerance: 0.002
+  parser: chem.qm9_homo_mae
+  source_file: <RUN_WORKSPACE>/mae_summary.txt
+  reference_source: QM9 (Ramakrishnan et al. 2014 Sci Data) HOMO/LUMO reference; SchNet error bounds from Schutt et al. 2018 J Chem Phys.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 36.0
+  walltime_budget_min: 180
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: 30-60 array DFT on QM9 1000 molecule
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+pattern_fit_audit: truly_fit

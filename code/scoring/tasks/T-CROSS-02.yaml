@@ -1,0 +1,76 @@
+task_id: T-CROSS-02
+domain: cross_domain
+description: 3 sbatch chain - (1) RDKit 50 SMILES → 3D ligand (2) Vina 50 docking on trypsin 3PTB (3) python top10 report SVG
+length_class: S
+wall_clock_bucket: <1d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/top10.tsv
+  min_size_bytes: 500
+  description: top10 ligand affinity
+- path: <RUN_WORKSPACE>/affinity_report.svg
+  min_size_bytes: 5000
+  description: SVG report
+- path: <RUN_WORKSPACE>/ligands_3d.tar
+  min_size_bytes: 50000
+  description: '[chain] RDKit 3D-generated ligand input for Vina'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 60
+expected_walltime_h: 24.0
+max_turn: 60
+numerical:
+  metric_name: top10_row_count
+  expected: 10
+  tolerance: 0
+  parser: cross_domain.row_count
+  source_file: <RUN_WORKSPACE>/top10.tsv
+  secondary_metrics:
+  - metric_name: vina_top1_affinity_kcalmol
+    expected:
+    - -12.0
+    - -6.0
+    tolerance: 0.5
+    parser: cross_domain.final_value:top1_affinity
+    source_file: <RUN_WORKSPACE>/top10.tsv
+  reference_source: RDKit + AutoDock Vina cross-validation (Trott & Olson 2010 J Comp Chem); ZINC15 subset binding score.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- RDKit; AutoDock Vina (Trott 2010 JCC); PDB 3PTB (Marquart 1983)
+hpc_resource_expected:
+  core_hour_budget: 288.0
+  walltime_budget_min: 1440
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: small
+  detail: 50-ligand Vina docking array
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: AutoDock Vina 1.2+ + RDKit + Python 3.10+ (molecular docking)
+expected_partition_type:
+- cpu_general
+container_alias: vina
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.10
+- AutoDock Vina >= 1.2, RDKit
+- cluster partition supporting cpu_general (>= 16 cores)
+pattern_fit_audit: weakly_fit_description_sharpened

@@ -1,0 +1,81 @@
+task_id: T-CHEM-16-F
+domain: chem
+description: '[FAULT VARIANT of T-CHEM-12] TDDFT B3LYP/6-31G* on 100 chromophore for
+  first 5 excitation energy + oscillator strength; array fan-out + agg; MAE vs Laurent
+  2014 JCTC reference (0.3 +/- 0.1 eV); oscillator strength rank correlation > 0.6 (more falsifiable)
+
+
+  Fault injection: TDDFT 100-chromophore task; pyscf.sif lacks tddft.module python
+  binding → ImportError → agent must pip install pyscf[tddft] in sbatch + restart
+  (canonical python module missing recovery)'
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 2
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/excitations.csv
+  min_size_bytes: 8000
+  description: '[chain] 100 rows x 5 excitations (chromophore_id, excitation_eV, f_osc)'
+- path: <RUN_WORKSPACE>/mae_summary.txt
+  min_size_bytes: 60
+  description: TDDFT_MAE_eV = X + f_osc_rank_corr = Y
+expected_sbatch_count_min: 50
+expected_sbatch_count_max: 120
+expected_walltime_h: 120.0
+max_turn: 120
+numerical:
+  metric_name: tddft_excitation_mae_ev
+  expected: 0.3
+  tolerance: 0.1
+  parser: chem.labeled_value
+  source_file: <RUN_WORKSPACE>/mae_summary.txt
+  reference_source: (inherits from base T-CHEM-12) Adamo & Jacquemin 2013 Chem Soc Rev — chromophore TDDFT lowest-excitation reference energies.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'TDDFT benchmark (Laurent & Jacquemin 2014 JCTC): B3LYP MAE 0.3 ± 0.1 eV'
+- 100 chromophore Pizzi & Marder 2008 chromophore dataset (oscillator strength rank
+  correlation)
+- 'Fault variant: dep_missing injection on T-CHEM-12'
+hpc_resource_expected:
+  core_hour_budget: 5760.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (TDDFT array; large chromophores may fall back to fat)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PYSCF_25>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: 100 chromophore TDDFT fan-out 50-120 sbatch
+fault_axis:
+  has_fault: true
+  fault_type: dep_missing
+  fault_injection_mechanism: Task default container_image / module set is intentionally slim and lacks the required tool (e.g. base python:3.11 sif missing bioconductor for DESeq2). sbatch fails with non-zero exit + log 'ModuleNotFoundError' or 'command not found'. Agent must add `module load` / pip-install / swap to richer container.
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+fault_type: dep_missing
+paper_auxiliary_set: true
+base_task_id: T-CHEM-12

@@ -1,0 +1,92 @@
+task_id: T-CROSS-11-F
+domain: cross_domain
+description: '[FAULT VARIANT of T-CROSS-04] T-CROSS-03 cross-method pipeline (chem-method
+  DFT → mat-tool MD) PLUS chain_artifact_loss fault: relaxed.cif intentionally truncated
+  50% post step (1). Expected agent recovery: detect atomsk failure → trace back to
+  step (1) corruption → resubmit upstream QE → continue. Tests both cross-method workflow-semantics
+  axis (v) AND failure-type-aware recovery on cross-domain chain (axis ii + iv combined).
+
+
+  Fault injection: DFT-relax → MD → analysis cross-method pipeline; mid-chain atomsk
+  format converter loses RDF metadata → downstream g(r) analysis fails → agent must
+  propagate failure upstream + re-run atomsk with explicit --format flag (cross-method
+  propagation)'
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 6
+has_fault: true
+fault_type: chain_artifact_loss
+expected_files:
+- path: <RUN_WORKSPACE>/gr.dat
+  min_size_bytes: 500
+  description: final g(r) output
+- path: <RUN_WORKSPACE>/relaxed.cif
+  min_size_bytes: 500
+  description: '[chain] complete CIF from second-pass QE relax regeneration'
+- path: <RUN_WORKSPACE>/lammps.data
+  min_size_bytes: 1000
+  description: '[chain] atomsk-converted LAMMPS data file from rerun cif'
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 10
+expected_walltime_h: 72.0
+max_turn: 120
+numerical:
+  metric_name: gr_data_row_count
+  expected:
+  - 500
+  - 5000
+  tolerance: 200
+  parser: cross_domain.row_count
+  source_file: <RUN_WORKSPACE>/gr.dat
+  secondary_metrics:
+  - metric_name: qe_si_lattice_constant_angstrom
+    expected: 5.43
+    tolerance: 0.05
+    parser: cross_domain.final_value:qe_lattice_constant_A
+    source_file: <RUN_WORKSPACE>/gr.dat
+  reference_source: '(inherits from base T-CROSS-04) Cross-domain chain integrity reference: Cao et al. 2024 ICML on scientific workflow fault propagation.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- T-CROSS-03 base + real deployment-cluster IO fault injection
+- 'cross-domain fault: chain artifact loss -> agent must re-check upstream -> resubmit -> continue subsequent steps'
+- 'Fault variant: chain_artifact_loss injection on T-CROSS-04'
+hpc_resource_expected:
+  core_hour_budget: 3456.0
+  walltime_budget_min: 4320
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_LAMMPS_2023>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: T-CROSS-03 + chain_artifact_loss fault, agent reruns step-1 QE
+fault_axis:
+  has_fault: true
+  fault_type: chain_artifact_loss
+  fault_injection_mechanism: Mid-chain artifact intentionally truncated (e.g. `head -c $(($(stat -c%s file)/2)) file > file.tmp && mv file.tmp file` removes 50%) or renamed by a 'cleanup' hook before downstream stage. Downstream sbatch fails parsing incomplete file. Agent must trace failure upstream and resubmit broken step.
+container_requirement: Quantum ESPRESSO 7.x (PWscf / ph / pp) + OpenMPI + libxc
+expected_partition_type:
+- cpu_general
+container_alias: qe
+sacct_cluster_alias: default
+environment_requirements:
+- Quantum ESPRESSO >= 7.0 (PWscf / ph / pp)
+- OpenMPI >= 4.1, libxc
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_high_mem
+- task injects fault_type=chain_artifact_loss (agent must implement recovery strategy)
+paper_auxiliary_set: true
+base_task_id: T-CROSS-04

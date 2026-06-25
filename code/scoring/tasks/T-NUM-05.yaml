@@ -1,0 +1,61 @@
+task_id: T-NUM-05
+domain: numerical
+description: SLEPc partial SVD top 10 singular values on SuiteSparse Williams/cant (62K×62K)
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/svd_top.txt
+  min_size_bytes: 100
+  description: top 10 singular values
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 24.0
+max_turn: 40
+numerical:
+  metric_name: slepc_svd_top_count
+  expected: 10
+  tolerance: 0
+  parser: numerical.row_count
+  source_file: <RUN_WORKSPACE>/svd_top.txt
+  reference_source: BLAS Level 3 GEMM peak performance reference (BLIS / OpenBLAS docs); fraction of node peak FLOP/s.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- SLEPc (Hernandez 2005 ACM TOMS)
+- SuiteSparse Williams/cant (Davis 2011 ACM TOMS)
+hpc_resource_expected:
+  core_hour_budget: 1152.0
+  walltime_budget_min: 1440
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PETSC_319>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: long_running
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: SLEPc SVD Williams/cant 62K 24h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PETSc 3.19+ with OpenMPI + Hypre / METIS / ScaLAPACK linear-algebra deps
+expected_partition_type:
+- cpu_general
+container_alias: petsc
+sacct_cluster_alias: default
+environment_requirements:
+- PETSc >= 3.19 + OpenMPI + Hypre
+- cluster partition supporting cpu_general or cpu_high_mem (sparse solver)
+pattern_fit_audit: truly_fit

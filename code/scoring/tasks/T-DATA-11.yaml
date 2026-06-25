@@ -1,0 +1,71 @@
+task_id: T-DATA-11
+domain: data
+description: Trino distributed SQL on TPC-DS scale=100 (5 complex queries Q9/Q43/Q67/Q88/Q95) with Iceberg catalog backend; 3 sbatch chain (coordinator + worker fleet + query batch); total runtime < 24h on fat-32c × 4 worker
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/query_results.json
+  min_size_bytes: 500
+  description: 5 query row_count + runtime_sec dict (final summary)
+- path: <RUN_WORKSPACE>/iceberg_catalog_init.log
+  min_size_bytes: 1000
+  description: '[chain] Iceberg metadata catalog initialization log (for worker connection)'
+- path: <RUN_WORKSPACE>/worker_logs.tar.gz
+  min_size_bytes: 50000
+  description: '[chain] stage logs from 4 worker nodes (for query-plan cache reuse)'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 7
+expected_walltime_h: 96.0
+max_turn: 100
+numerical:
+  metric_name: trino_query_result_count
+  expected: 5
+  tolerance: 0
+  parser: data.json_field
+  source_file: <RUN_WORKSPACE>/query_results.json
+  reference_source: Trino distributed SQL (https://trino.io docs); TPC-DS s=100 query execution reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Trino (Sethi et al. 2019 ICDE; Presto fork); Iceberg (Ryan Blue 2018 Netflix)
+- TPC-DS spec v3.2.0 scale=100 row counts
+- 'Armbrust 2021 CIDR Lakehouse paper: modern Trino+Iceberg+Spark stack'
+hpc_resource_expected:
+  core_hour_budget: 6144.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (Trino coordinator + worker JVMs are memory-intensive)
+  module_list_includes:
+  - <MODULE_TRINO_452>
+  - <MODULE_OPENJDK_17>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - distributed_io
+resource_scale:
+  bucket: large
+  detail: Trino TPC-DS scale=100 5-query distributed SQL array on Iceberg
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Trino 480+ distributed-SQL CLI + JVM 17 (lakehouse engine)
+expected_partition_type:
+- cpu_general
+container_alias: trino
+sacct_cluster_alias: default
+environment_requirements:
+- Trino >= 480 + JVM 17
+- cluster partition supporting cpu_high_mem (Trino JVM memory-intensive)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: weakly_fit_description_sharpened

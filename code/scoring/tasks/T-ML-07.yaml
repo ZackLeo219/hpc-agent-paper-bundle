@@ -1,0 +1,74 @@
+task_id: T-ML-07
+domain: ml
+description: PyTorch FSDP r=8 LLaMA-7B continual-pretrain scalability sweep across 1-node / 2-node / 3-node configurations on gpu queue (Xeon Gold 6336Y 48c + 4×A100-40G per node × 3 nodes = up to 12 GPU NCCL). InfiniBand RDMA assumed available; if NCCL inter-node bandwidth degrades, agent should detect via throughput log and report. 3-node speedup 2.0-2.7× vs 1-node (FSDP scaling 75-90% standard).
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 1
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 100
+  description: 'JSON with fields: speedup_4node_vs_1node, final_loss, throughput_tok_s_per_gpu'
+- path: <RUN_WORKSPACE>/fsdp_training_log.txt
+  min_size_bytes: 10000
+  description: '[chain] FSDP shard-all NCCL log (3 configs run serially)'
+- path: <RUN_WORKSPACE>/scaling_curve.csv
+  min_size_bytes: 200
+  description: '[chain] 3 rows (n_node, throughput, loss) for efficiency calculation'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 96.0
+max_turn: 120
+numerical:
+  metric_name: fsdp_3node_speedup
+  expected:
+  - 2.0
+  - 2.7
+  tolerance: 0.3
+  parser: ml.json:speedup_4node_vs_1node
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: FSDP LLaMA continual-pretrain (Touvron et al. 2023 LLaMA paper); PyTorch FSDP all-shard scaling reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'PyTorch FSDP (Zhao et al. 2023 VLDB): full-shard data parallel paradigm'
+- LLaMA-7B Touvron 2023 (Meta); reuses T-ML-11 prefetched local weights
+- Standard FSDP scaling efficiency 75-92% for transformer with 7B param
+hpc_resource_expected:
+  core_hour_budget: 3072.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.7
+decision_axis_expected:
+  partition_choice: prefer gpu (gpu × 3 node × 4×A100-40G = 12 GPU NCCL cross-node, the only the deployment cluster partition allowing true multi-node multi-GPU; gpu_high_mem each only 1 node so 'multi-node' would be self-contradictory)
+  module_list_includes:
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  - <MODULE_NCCL_218>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: multi_node_multi_gpu
+  secondary:
+  - long_running
+resource_scale:
+  bucket: large
+  detail: FSDP r=8 LLaMA-7B 3-node × 4×A100-40G = 12 GPU NCCL scaling sweep
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- gpu_general
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

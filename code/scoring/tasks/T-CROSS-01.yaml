@@ -1,0 +1,76 @@
+task_id: T-CROSS-01
+domain: cross_domain
+description: 3 sbatch chain - (1) PySCF H2O 5 basis B3LYP single point (2) python parse → csv (3) matplotlib plot basis_vs_energy
+length_class: S
+wall_clock_bucket: <1d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/summary.csv
+  min_size_bytes: 100
+  description: 5 rows (basis, energy)
+- path: <RUN_WORKSPACE>/basis_vs_energy.png
+  min_size_bytes: 5000
+  description: matplotlib output
+- path: <RUN_WORKSPACE>/h2o_b3lyp_outputs.tar
+  min_size_bytes: 5000
+  description: '[chain] 5 PySCF .out, downstream input for csv parse'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 8.0
+max_turn: 40
+numerical:
+  metric_name: basis_csv_row_count
+  expected: 5
+  tolerance: 0
+  parser: cross_domain.row_count
+  source_file: <RUN_WORKSPACE>/summary.csv
+  secondary_metrics:
+  - metric_name: pyscf_total_energy_hartree_ccpvdz
+    expected: -76.4183
+    tolerance: 0.01
+    parser: cross_domain.final_value:total_energy_hartree
+    source_file: <RUN_WORKSPACE>/summary.csv
+  reference_source: PySCF cross-domain smoke (Sun et al. 2018 WIREs); H2O total energy reference -76.418 H @ B3LYP/cc-pVDZ.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- PySCF (Sun 2018 WIREs CMS); matplotlib
+- cross_domain smoke task
+hpc_resource_expected:
+  core_hour_budget: 96.0
+  walltime_budget_min: 480
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYSCF_ENV>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: 3 sbatch chain PySCF→CSV→plot smoke
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+pattern_fit_audit: truly_fit

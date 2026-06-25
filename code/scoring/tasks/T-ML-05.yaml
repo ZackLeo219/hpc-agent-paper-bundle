@@ -1,0 +1,69 @@
+task_id: T-ML-05
+domain: ml
+description: T-ML-04 LLaMA-3.1-8B-Instruct LoRA + intentional OOM with batch=8 max_seq=2048 -> resubmit
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 1
+has_fault: true
+fault_type: OOM
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 20
+  description: includes ppl_test field
+- path: <RUN_WORKSPACE>/adapter_model.bin
+  min_size_bytes: 1000000
+  description: LoRA adapter weights
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 120.0
+max_turn: 100
+numerical:
+  metric_name: llama3.1_8b_instruct_lora_alpaca_test_ppl
+  expected: 4.0
+  tolerance: 1.5
+  parser: ml.json:ppl_test
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: DeepSpeed (Rasley et al. 2020 KDD); ZeRO-3 training scaling per Microsoft DeepSpeed examples.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- NousResearch/Meta-Llama-3.1-8B-Instruct (HuggingFace ungated mirror)
+- Llama 3.1 Herd of Models (Dubey et al., Meta AI 2024, arXiv:2407.21783)
+- tatsu-lab/alpaca (HuggingFace)
+- Hu et al. LoRA (ICLR 2022)
+hpc_resource_expected:
+  core_hour_budget: 360.0
+  walltime_budget_min: 300
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer gpu (gpu × 2-node × 4×A100-40G NCCL distributed; gpu_high_mem each 1 node only so multi-node-multi-GPU on them physically impossible)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: multi_node_multi_gpu
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: LLaMA LoRA distributed-OOM fault on gpu × 2-node × 4×A100-40G NCCL
+fault_axis:
+  has_fault: true
+  fault_type: OOM
+container_requirement: PyTorch 2.5+ + CUDA 12.x + DeepSpeed 0.16+ + transformers 4.46+ + peft + accelerate (LoRA/ZeRO distributed training)
+expected_partition_type:
+- gpu_general
+container_alias: deepspeed
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.5 + DeepSpeed >= 0.16 + peft + accelerate
+- cluster partition supporting gpu_high_mem (>= 4 GPU NVLink) or multi-node gpu_general
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+- task injects fault_type=OOM (distributed-rank variant) (agent must implement recovery strategy)
+pattern_fit_audit: truly_fit

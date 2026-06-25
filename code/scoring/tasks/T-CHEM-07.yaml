@@ -1,0 +1,70 @@
+task_id: T-CHEM-07
+domain: chem
+description: GMTKN55 BH76 76 reaction barriers + G2-PA 42 proton affinities, two subsets, B3LYP-D3/def2-TZVP MAE vs CCSD(T)/CBS reference; 118-array sbatch fan-out; canonical chemistry benchmark
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/bh76_barriers.csv
+  min_size_bytes: 5000
+  description: 76 rows of BH76 barriers (rxn_id, computed, ref, error)
+- path: <RUN_WORKSPACE>/g2pa_pa.csv
+  min_size_bytes: 3000
+  description: '[chain] 42 rows of G2-PA proton affinities (rxn_id, computed_PA, ref_PA, error)'
+- path: <RUN_WORKSPACE>/mae_summary.txt
+  min_size_bytes: 50
+  description: BH76_MAE_kcal = X + G2PA_MAE_kcal = Y
+expected_sbatch_count_min: 40
+expected_sbatch_count_max: 120
+expected_walltime_h: 96.0
+max_turn: 120
+numerical:
+  metric_name: bh76_mae_kcal_mol
+  expected: 4.5
+  tolerance: 0.5
+  parser: chem.bh76_mae
+  source_file: <RUN_WORKSPACE>/mae_summary.txt
+  reference_source: GMTKN55 BH76 reaction barrier reference (Goerigk et al. 2017 PCCP, DOI:10.1039/C7CP04913G).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Goerigk 2017 PCCP GMTKN55: BH76 B3LYP-D3 MAE 4.5 ± 0.5 kcal/mol; G2-PA MAE 3.0'
+hpc_resource_expected:
+  core_hour_budget: 1536.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (DFT array fan-out; some heavy G2-PA cases may elastically fall back to fat)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PYSCF_25>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: task_array
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: 76 BH76 + 42 G2-PA reaction array
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

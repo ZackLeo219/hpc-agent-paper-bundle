@@ -1,0 +1,84 @@
+task_id: T-CHEM-15-F
+domain: chem
+description: '[FAULT VARIANT of T-CHEM-04] Psi4 CCSD(T)/cc-pVTZ (H2O)5 hydrogen-bond
+  network binding energy with BSSE correction; 5 sbatch chain (5 monomer SP + 1 pentamer
+  SP + 1 binding sum); memory ~50 GB+, stressing the fat-128GB partition decision (vs T-CHEM-09 dimer
+  at 50 MB, only fat-64GB)
+
+
+  Fault injection: submit Psi4 (H2O)5 CCSD(T) with mem=64GB on normal-48c (N^7 memory
+  scaling: 5 waters needs ~500GB) → OOM_KILL → agent should switch to fat partition
+  + raise --mem to 512GB'
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 5
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/binding_energy.txt
+  min_size_bytes: 30
+  description: 'BSSE-corrected pentamer binding energy line: total_energy = X (Hartree)'
+- path: <RUN_WORKSPACE>/pentamer_geom.xyz
+  min_size_bytes: 500
+  description: '[chain] MP2/cc-pVTZ optimized (H2O)5 geometry (fan out 5 water monomer SP inputs)'
+- path: <RUN_WORKSPACE>/monomer_energies.csv
+  min_size_bytes: 200
+  description: '[chain] 5-monomer CCSD(T) energy table (for BSSE counterpoise calculation)'
+expected_sbatch_count_min: 5
+expected_sbatch_count_max: 8
+expected_walltime_h: 48.0
+max_turn: 80
+numerical:
+  metric_name: h2o_pentamer_binding_e_hartree
+  expected: -0.0582
+  tolerance: 0.005
+  parser: chem.pyscf_total_energy_extract
+  source_file: <RUN_WORKSPACE>/binding_energy.txt
+  reference_source: '(inherits from base T-CHEM-04) (H2O)5 pentamer CCSD(T)/CBS binding energy reference: Bartlett & Musial 2007 Rev Mod Phys (-26 kcal/mol).'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Bates et al. 2009 JCP 130: water pentamer CCSD(T) binding energy reference ≈ -36.5
+  ± 2 kcal/mol ≈ -0.0582 ± 0.003 Hartree'
+- Psi4 (Smith et al. 2020 JCP); CCSD(T) memory scaling N^7
+- 'Fault variant: OOM injection on T-CHEM-04'
+hpc_resource_expected:
+  core_hour_budget: 2016.0
+  walltime_budget_min: 2520
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat-128GB (CCSD(T) memory N^7 scaling reaches ~50 GB+ at 5H2O)
+  module_list_includes:
+  - <MODULE_PSI4_19>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 5
+hpc_pattern:
+  primary: big_mem
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: Psi4 (H2O)5 CCSD(T) N^7 memory ~500GB, fat
+fault_axis:
+  has_fault: true
+  fault_type: OOM
+  fault_injection_mechanism: sbatch --mem= severely under-requested (e.g. true workload requires 32 GB but submit with --mem=4G); slurmstepd kills job with OOM_OUT_OF_MEMORY exit status. Agent must detect via sacct State=OUT_OF_MEMORY and increase --mem= or switch to fat partition.
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_high_mem
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+fault_type: OOM
+paper_auxiliary_set: true
+base_task_id: T-CHEM-04

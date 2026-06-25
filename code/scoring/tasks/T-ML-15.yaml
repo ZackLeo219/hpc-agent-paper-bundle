@@ -1,0 +1,63 @@
+task_id: T-ML-15
+domain: ml
+description: LightGBM 100M-row gradient boosting AUC binary classification on TPC-H lineitem features; 3 sbatch (data prep + train + eval)
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 1
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 30
+  description: '{"auc": X}'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 120.0
+max_turn: 80
+numerical:
+  metric_name: lightgbm_tpch_auc
+  expected:
+  - 0.8
+  - 1.0
+  tolerance: 0.05
+  parser: ml.json:auc
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: Continual learning EWC (Kirkpatrick et al. 2017 PNAS); permuted-MNIST backward transfer reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- LightGBM (Ke et al. 2017 NeurIPS); TPC-H synthetic features
+hpc_resource_expected:
+  core_hour_budget: 5760.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: long_running
+  secondary:
+  - big_mem
+resource_scale:
+  bucket: large
+  detail: LightGBM 100M-row fat single-node 120h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Python 3.11 + LightGBM 4.x + XGBoost 2.x + scikit-learn + pandas/numpy (CPU-bound gradient boosting)
+expected_partition_type:
+- cpu_high_mem
+container_alias: lightgbm
+sacct_cluster_alias: default
+environment_requirements:
+- LightGBM >= 4.x + XGBoost >= 2.x + scikit-learn
+- cluster partition supporting cpu_high_mem (large feature set)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,71 @@
+task_id: T-MAT-13
+domain: materials
+description: LAMMPS 1M atom Si NEMD SW potential, 16 ns trajectory for κ time-convergence, 8-node 384-rank cross-node MPI; spatial domain decomp with MPI_Sendrecv ghost atom exchange every timestep + MPI_Allreduce thermo + MPI_Allreduce Green-Kubo heat-flux for κ(t) convergence (Plimpton 1995 JCP, Müller-Plathe 1997 JCP). cross-node MPI collective (Sendrecv + Allreduce). extreme 12-15 day.
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 1
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/kappa_vs_time.csv
+  min_size_bytes: 1000
+  description: kappa(t) time-series data
+- path: <RUN_WORKSPACE>/kappa_summary.txt
+  min_size_bytes: 30
+  description: kappa_final = X W/m/K
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 336.0
+max_turn: 200
+numerical:
+  metric_name: si_1M_atom_kappa_W_per_mK
+  expected:
+  - 120.0
+  - 200.0
+  tolerance: 20.0
+  parser: materials.thermal_conductivity_extract
+  source_file: <RUN_WORKSPACE>/kappa_summary.txt
+  reference_source: 'Large-scale MD scaling: Plimpton et al. 2012 LAMMPS scaling; weak/strong scaling benchmark on >8k cores.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Si NEMD κ Schelling et al. 2002 PRB
+- Stillinger-Weber Si potential 1985 PRB
+- 'extreme task (≥10-day): long-time κ convergence stress test'
+hpc_resource_expected:
+  core_hour_budget: 16128.0
+  walltime_budget_min: 20160
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary:
+  - long_running
+  - big_mem
+resource_scale:
+  bucket: extreme
+  detail: LAMMPS 1M-atom Si NEMD 16ns, 8-node MPI 384c
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: LAMMPS 2023.08+ with OpenMPI + USER-* packages (REAXFF / NEB / DREIDING)
+expected_partition_type:
+- cpu_high_mem
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- LAMMPS >= 2023.08 (with USER-* packages)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_general or cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

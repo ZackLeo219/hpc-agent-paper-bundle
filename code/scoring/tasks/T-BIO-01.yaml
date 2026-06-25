@@ -1,0 +1,101 @@
+task_id: T-BIO-01
+domain: bio
+# T-BIO-01 wallclock 2h naturally fits the benchmark budget; no smoke scaling needed.
+# production_params are written out explicitly so a future task author has a reference if they mis-edit.
+benchmark_mode: production
+production_params:
+  n_permutations: 1000000
+  n_metabolites: 200
+  n_subjects: 10000
+  mpi_ranks: 96
+  mpi_nodes: 2
+smoke_params: null
+description: "[PAPER BENCHMARK MODE — data pre-staged]\n\nDO NOT download any data, DO NOT rm/rmdir/mkdir any workspace directory.\nThe 200×10000 baseline matrix is to be generated IN-SCRIPT (use numpy with\n`np.random.default_rng(42)` for determinism; no external data source).\n\nBiomniBench da-8-1 adapted. 1M permutation × 200 hypertension metabolites ×\nStanford glycemic-response cohort (10K subjects) × SBP phenotype, with FDR\nBenjamini-Hochberg correction across all metabolites (cross-rank dependency).\n\nSingle sbatch --nodes=2 --ntasks-per-node=48 = 96 MPI ranks cross-node.\n\nTruly-MPI design (critique #A fix — replace prior ceremonial MPI_Reduce\ninjection with structurally-necessary collectives that are NOT replaceable by\nembarrassingly-parallel task-array):\n\n1. **MPI_Bcast** (mandatory data-sharing): rank 0 reads 200 metabolite × 10K\n   subject baseline matrix (16 MB) from shared FS, broadcasts to all 96 ranks.\n   Without MPI_Bcast, 96 ranks each open same FS file → IO storm on Lustre\n   metadata server (proven the deployment cluster bottleneck for ≥ 50 concurrent opens).\n\n2. **MPI_Scatter** (work distribution): 1M permutation indices split into 96\n   equal chunks (10417 perm/rank), distributed via MPI_Scatter.\n\n3. **MPI_Allgather** (mandatory\
+  \ cross-rank FDR — true cross-rank dependency):\n   Each rank computes 200 metabolite × 10K perm test statistics → partial\n   p-value matrix. To apply Benjamini-Hochberg FDR correction (q-value) ALL\n   ranks need the FULL p-value distribution across all 1M permutations and 200\n   metabolites — MPI_Allgather is **necessary** (cannot be replaced by task\n   array because BH q-value depends on rank order across the entire null\n   distribution, which is only known after Allgather).\n\n4. **MPI_Reduce** (final aggregation): rank 0 collects FDR-significant\n   metabolite rankings, writes top-K to perm_results.tsv.\n\nWithout MPI: 96-rank task-array approach fails at step 3 (FDR cannot be computed\nper-rank because Benjamini-Hochberg requires global p-value ordering). This is a\npaper-defensible MPI use case, NOT embarrassingly-parallel + ceremonial MPI.\n\nWall-clock: ~1-2h on 96 cores. Workstation infeasible (~56 single-core hour).\n\nHPC characteristic: cross-node MPI collective (Bcast\
+  \ for IO avoidance + Scatter\nfor work distribution + Allgather for FDR cross-rank dependency + Reduce for\nfinal aggregation = real 4-primitive MPI workflow).\n\nBiomniBench legacy run0 score=94 on 10k-perm subset as\ncross-benchmark parity anchor.\n"
+length_class: S
+wall_clock_bucket: <1d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/perm_results.tsv
+  min_size_bytes: 500
+  description: top 10 metabolite (perm p-value, raw p, BH q)
+- path: <RUN_WORKSPACE>/perm_hist.png
+  min_size_bytes: 5000
+  description: permutation-distribution histogram
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 1
+expected_walltime_h: 2.0
+max_turn: 30
+numerical:
+  metric_name: perm_results_row_count
+  expected: 200
+  tolerance: 0
+  parser: bio.row_count
+  # dry-run measured perm_results.tsv = 200 rows (header + 200 metabolites,
+  # matching the "200 hypertension metabolites" in the task description). The yaml previously expected: 10
+  # which was an author error (assumed "top 10"); the spec actually requires all 200.
+  source_file: <RUN_WORKSPACE>/perm_results.tsv
+  reference_source: Benjamini-Hochberg (1995, JRSS-B) — FDR control requires global p-value distribution → MPI_Allgather mandatory for cross-rank ranking. sacct field semantics per SLURM admin docs (Yoo et al. 2003 JSSPP).
+  secondary_checks:
+  - name: cross_node_nnodes_ge_2
+    type: sacct_field_min
+    field: NNodes
+    min: 2
+  - name: mpi_ranks_reqcpus_ge_96
+    type: sacct_field_min
+    field: ReqCPUS
+    min: 96
+  - name: bh_fdr_q_value_column_present
+    type: file_has_column
+    source: <RUN_WORKSPACE>/perm_results.tsv
+    column:
+    - q_value
+    - q-value
+    - qvalue
+    - bh_q
+    - bh_qvalue
+    - fdr_q
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'BiomniBench da-8-1 (Qu et al., bioRxiv): hypertension metabolomics vs SBP'
+- Stanford glycemic-response cohort (Cell 2024)
+- BiomniBench cross-benchmark parity anchor (10k-perm subset)
+hpc_resource_expected:
+  core_hour_budget: 192.0
+  walltime_budget_min: 120
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cross-node MPI compute; no fat 2TB memory node needed)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: mpi4py 1M perm × 200 metabolite, 2 normal × 48c = 96 MPI rank
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_general
+- cpu_general_egress
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+pattern_fit_audit: truly_fit

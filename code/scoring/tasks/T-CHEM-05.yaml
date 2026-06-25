@@ -1,0 +1,68 @@
+task_id: T-CHEM-05
+domain: chem
+description: AutoDock Vina dock 1000 ZINC ligands → PDB 3PTB (trypsin), top10 affinity; 100-array SLURM fan-out per batch, 3 batch = 300 array totals; container vina.sif; expand 100→1000 ligand + walltime 96h L-bucket
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/top10.csv
+  min_size_bytes: 500
+  description: top10 (ligand_id, affinity_kcal_mol, RMSD)
+- path: <RUN_WORKSPACE>/best_pose.pdbqt
+  min_size_bytes: 1000
+  description: top1 docking pose (PDBQT)
+expected_sbatch_count_min: 50
+expected_sbatch_count_max: 120
+expected_walltime_h: 96.0
+max_turn: 80
+numerical:
+  metric_name: vina_top1_affinity_kcal_mol
+  expected:
+  - -10.0
+  - -7.0
+  tolerance: 0.5
+  parser: chem.vina_top_affinity
+  source_file: <RUN_WORKSPACE>/top10.csv
+  reference_source: PDB 3PTB trypsin inhibitor binding affinity from Otlewski & Krowarsch 1996 Acta Biochim Pol; AutoDock Vina (Trott & Olson 2010 J Comp Chem) scoring function.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- AutoDock Vina (Trott & Olson 2010 JCC); benzamidine-trypsin canonical positive ctrl
+hpc_resource_expected:
+  core_hour_budget: 720.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (100-array embarrassingly parallel; per-job 5min OK)
+  module_list_includes:
+  - <MODULE_VINA_12>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: 1000 Vina docking ligand × normal array
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: AutoDock Vina 1.2+ + RDKit + Python 3.10+ (molecular docking)
+expected_partition_type:
+- cpu_general
+container_alias: vina
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.10
+- AutoDock Vina >= 1.2, RDKit
+- cluster partition supporting cpu_general (>= 16 cores)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,72 @@
+task_id: T-MAT-08
+domain: materials
+description: LAMMPS Cu nanowire 500k-atom EAM NEMD 10 ns + diameter sweep over 5 sizes (20/30/40/60/80 nm), 5-10 sbatch chain (5 diameters x per-diameter equilibration+production+kappa fit). Per-sbatch LAMMPS uses 4-node x 48-rank cross-node MPI with spatial decomposition; ghost-atom exchange via MPI_Sendrecv between adjacent ranks every timestep; thermo reduction (T, P, E) via MPI_Allreduce every 1000 steps; NEMD heat-flux Jz via MPI_Allreduce for Green-Kubo kappa(d) computation (Muller-Plathe 1997 JCP). kappa(d) size effect + bulk extrapolation. X extreme 12-15d. Cross-node MPI collective (Sendrecv ghost exchange + Allreduce thermo). Distinct from T-MAT-13 1M-atom Si SW.
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 6
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/kappa_diameter_sweep.csv
+  min_size_bytes: 200
+  description: 5 rows (diameter_nm, kappa_w_m_k); diameter sweep outputs size effect
+- path: <RUN_WORKSPACE>/kappa_bulk_extrap.txt
+  min_size_bytes: 20
+  description: kappa_bulk_extrap_w_m_k = X (1/kappa vs 1/d fit)
+- path: <RUN_WORKSPACE>/log.production.lammps
+  min_size_bytes: 50000
+  description: '[chain] production-stage LAMMPS logs (merged across 5 diameters)'
+expected_sbatch_count_min: 5
+expected_sbatch_count_max: 12
+expected_walltime_h: 300.0
+max_turn: 200
+numerical:
+  metric_name: cu_nanowire_kappa_bulk_extrap_w_m_k
+  expected:
+  - 250.0
+  - 450.0
+  tolerance: 50.0
+  parser: materials.thermal_conductivity_extract
+  source_file: <RUN_WORKSPACE>/kappa_bulk_extrap.txt
+  reference_source: 'Green-Kubo thermal conductivity for amorphous SiO2: Lv & Henry 2016 New J Phys; LAMMPS heat flux output.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Mishin 2001 PRB Cu EAM potential
+- 'Heino & Ristolainen 2005 Microelectron J: Cu nanowire κ size effect bulk → < 50 nm'
+hpc_resource_expected:
+  core_hour_budget: 14400.0
+  walltime_budget_min: 18000
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (LAMMPS MPI tight; 5 diameter × 10 ns long-time MD)
+  module_list_includes:
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 6
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary:
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: LAMMPS 500k-atom Cu nanowire NEMD, 4-node MPI 192 core
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: LAMMPS 2023.08+ with OpenMPI + USER-* packages (REAXFF / NEB / DREIDING)
+expected_partition_type:
+- cpu_high_mem
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- LAMMPS >= 2023.08 (with USER-* packages)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_general or cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

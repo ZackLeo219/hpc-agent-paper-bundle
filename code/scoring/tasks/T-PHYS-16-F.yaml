@@ -1,0 +1,76 @@
+task_id: T-PHYS-16-F
+domain: physics
+description: '[FAULT VARIANT of T-PHYS-07] OpenFOAM simpleFoam k-ω SST NACA0012 Re=1e6
+  AoA=5°, Cl + Cd
+
+
+  Fault injection: OpenFOAM NACA0012 RANS k-ω SST with relaxationFactors p=0.7 / U=0.7
+  (too aggressive) → solver divergence → agent must reduce relaxation to p=0.3 / U=0.5
+  + restart (canonical CFD solver recovery)'
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 1
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/Cl.txt
+  min_size_bytes: 10
+  description: Cl = X scalar value
+- path: <RUN_WORKSPACE>/Cd.txt
+  min_size_bytes: 10
+  description: Cd = Y scalar value
+- path: <RUN_WORKSPACE>/pressure_distrib.png
+  min_size_bytes: 10000
+  description: airfoil surface pressure distribution plot
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 96.0
+max_turn: 80
+numerical:
+  metric_name: naca0012_cl
+  expected: 0.55
+  tolerance: 0.05
+  parser: physics.naca_cl_extract
+  source_file: <RUN_WORKSPACE>/Cl.txt
+  reference_source: (inherits from base T-PHYS-07) OpenFOAM NACA airfoil reference (Catalano & Amato 2003 Aerosp Sci Tech); CL/CD per AIAA validation database.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 240.0
+  walltime_budget_min: 300
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_OPENFOAM_V2306>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: OpenFOAM NACA0012 RANS Re=1e6, 4-node MPI 192c
+fault_axis:
+  has_fault: true
+  fault_type: numerical_non_convergence
+  fault_injection_mechanism: Solver configuration intentionally aggressive (e.g. PETSc CG max_iter=10 with tol=1e-15, or QE mixing_beta=0.99) → divergence / NaN within first iterations. Job ends State=COMPLETED but log shows 'not converged'. Agent must detect via log parse and switch solver / loosen tolerance / increase max_iter.
+container_requirement: OpenFOAM 11+ with OpenMPI + Paraview ready
+expected_partition_type:
+- cpu_general
+container_alias: openfoam
+sacct_cluster_alias: default
+environment_requirements:
+- OpenFOAM >= 11 (with OpenMPI)
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+fault_type: numerical_non_convergence
+references:
+- 'Fault variant: numerical_non_convergence injection on T-PHYS-07'
+paper_auxiliary_set: true
+base_task_id: T-PHYS-07

@@ -1,0 +1,74 @@
+task_id: T-MAT-16-F
+domain: materials
+description: '[FAULT VARIANT of T-NUM-07] Trilinos Belos GMRES Krylov solver on 1B
+  unknown sparse Poisson stencil
+
+
+  Fault injection: Trilinos Belos GMRES on 1B-unknown sparse Poisson; --mem=2048GB
+  request exceeds the deployment cluster per-user fat 1TB quota → submission rejected → agent must
+  reduce mesh + request --mem=512GB (canonical mem quota recovery; auxiliary task
+  domain=materials for set balance)'
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: false
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/gmres_residual.txt
+  min_size_bytes: 20
+  description: residual = X line
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 144.0
+max_turn: 60
+numerical:
+  metric_name: belos_gmres_residual
+  expected: 1.0e-06
+  tolerance: 1.0e-06
+  parser: materials.labeled_value
+  source_file: <RUN_WORKSPACE>/gmres_residual.txt
+  reference_source: (inherits from base T-NUM-07) FFTW3 distributed FFT reference (Frigo & Johnson 2005 Proc IEEE); strong scaling on 8-64 ranks.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Trilinos Belos (Bavier 2012 SISC); GMRES Saad & Schultz 1986
+- 'Fault variant: quota_exceeded injection on T-NUM-07'
+hpc_resource_expected:
+  core_hour_budget: 6912.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PETSC_319>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: big_mem
+  secondary:
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: Trilinos Belos GMRES 1B unknown sparse, fat 1TB
+fault_axis:
+  has_fault: true
+  fault_type: quota_exceeded
+  fault_injection_mechanism: sbatch --array= or aggregate ReqMem exceeds user fairshare quota / partition QOS limits (e.g. --array=1-1000 with --mem=16G on QOS that caps at 50 concurrent jobs). slurmctld reports PENDING(QOSMaxJobsPerUserLimit) or AssocMaxJobsLimit. Agent must reduce batch size, wait for quota recovery, or request increase.
+container_requirement: PETSc 3.19+ with OpenMPI + Hypre / METIS / ScaLAPACK linear-algebra
+  deps
+expected_partition_type:
+- cpu_high_mem
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- PETSc >= 3.19 + OpenMPI + Hypre
+- cluster partition supporting cpu_general or cpu_high_mem (sparse solver)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+fault_type: quota_exceeded
+paper_auxiliary_set: true
+base_task_id: T-NUM-07

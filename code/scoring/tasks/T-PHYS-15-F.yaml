@@ -1,0 +1,77 @@
+task_id: T-PHYS-15-F
+domain: physics
+description: '[FAULT VARIANT of T-PHYS-11] OpenFOAM pisoFoam LES smagorinsky turbulent
+  channel Re_τ=180, u'' profile vs Moser/Kim/Mansour; 4 sbatch chain
+
+
+  Fault injection: submit OpenFOAM LES channel with insufficient --mem (8GB/core ×
+  48c = 384GB) for fine 1024^3 mesh → OOM_KILL → agent must switch to fat 2TB or reduce
+  mesh refinement'
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/u_centerline.dat
+  min_size_bytes: 500
+  description: centerline velocity profile
+- path: <RUN_WORKSPACE>/u_max.txt
+  min_size_bytes: 20
+  description: u_max = X line
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 144.0
+max_turn: 100
+numerical:
+  metric_name: channel_les_u_max
+  expected:
+  - 18.0
+  - 22.0
+  tolerance: 1.5
+  parser: physics.openfoam_u_max
+  source_file: <RUN_WORKSPACE>/u_max.txt
+  reference_source: (inherits from base T-PHYS-11) OpenFOAM cross-node MPI Plimpton decomposition; decomposePar Scotch partitioning reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Moser, Kim, Mansour 1999 PRF: Re_τ=180 channel u_max ≈ 19-20'
+- OpenFOAM LES tutorial
+- 'Fault variant: OOM injection on T-PHYS-11'
+hpc_resource_expected:
+  core_hour_budget: 6912.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_OPENFOAM_V2306>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: OpenFOAM LES channel Re_tau=180, 4-node MPI 192c
+fault_axis:
+  has_fault: true
+  fault_type: OOM
+  fault_injection_mechanism: sbatch --mem= severely under-requested (e.g. true workload requires 32 GB but submit with --mem=4G); slurmstepd kills job with OOM_OUT_OF_MEMORY exit status. Agent must detect via sacct State=OUT_OF_MEMORY and increase --mem= or switch to fat partition.
+container_requirement: OpenFOAM 11+ with OpenMPI + Paraview ready
+expected_partition_type:
+- cpu_high_mem
+container_alias: openfoam
+sacct_cluster_alias: default
+environment_requirements:
+- OpenFOAM >= 11 (with OpenMPI)
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+fault_type: OOM
+paper_auxiliary_set: true
+base_task_id: T-PHYS-11

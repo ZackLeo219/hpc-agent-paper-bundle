@@ -1,0 +1,66 @@
+task_id: T-MAT-05
+domain: materials
+description: MP API 1000 binary intermetallics + CGCNN training + test MAE
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 1
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/test_mae.txt
+  min_size_bytes: 30
+  description: MAE = X eV/atom + R squared row
+- path: <RUN_WORKSPACE>/cgcnn_model.pt
+  min_size_bytes: 100000
+  description: trained CGCNN checkpoint
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 6
+expected_walltime_h: 36.0
+max_turn: 70
+numerical:
+  metric_name: cgcnn_formation_energy_mae_ev_atom
+  expected: 0.1
+  tolerance: 0.03
+  parser: materials.cgcnn_mae_extract
+  source_file: <RUN_WORKSPACE>/test_mae.txt
+  reference_source: Materials Project DFT reference (Jain et al. 2013 APL Materials); vacancy formation energy DB.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 216.0
+  walltime_budget_min: 180
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer cpu_general_egress (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  - <MODULE_PYTORCH_23>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: multi_gpu_same_node
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: mid
+  detail: CGCNN train gpu_high_mem single-node 8×H100
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- cpu_general_egress
+- gpu_general
+- gpu_dense_a100
+- gpu_dense_h100
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+pattern_fit_audit: truly_fit

@@ -1,0 +1,84 @@
+task_id: T-BIO-05
+domain: bio
+description: BiomniBench da-9-7 adapted multi-cohort survival Cox regression - (1) 3 cohorts (TCGA-BRCA / METABRIC / SCAN-B), each with 1000 features x Cox sbatch array per cohort (3 partitions); (2) cross-cohort meta-analysis aggregation step (random-effect Cohen's d); (3) cross-cohort consistency check for top-10 HR features. ~3 x 30 array jobs + 1 aggregation job = 91-sbatch chain
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 6
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/cox_summary.tsv
+  min_size_bytes: 100000
+  description: 3000 rows of cohort-stratified Cox results
+- path: <RUN_WORKSPACE>/meta_analysis.tsv
+  min_size_bytes: 30000
+  description: '[chain] cross-cohort meta-analysis, 1000 rows (feature, pooled_HR, I^2, p_meta)'
+- path: <RUN_WORKSPACE>/top10_hr.tsv
+  min_size_bytes: 500
+  description: top-10 HR feature consistency across cohorts
+- path: <RUN_WORKSPACE>/cohort_results/tcga_brca.tsv
+  min_size_bytes: 30000
+  description: '[chain] cohort-1 per-cohort Cox results (input for meta-analysis)'
+- path: <RUN_WORKSPACE>/cohort_results/metabric.tsv
+  min_size_bytes: 30000
+  description: '[chain] cohort-2 per-cohort Cox results (input for meta-analysis)'
+- path: <RUN_WORKSPACE>/cohort_results/scan_b.tsv
+  min_size_bytes: 30000
+  description: '[chain] cohort-3 per-cohort Cox results (input for meta-analysis)'
+expected_sbatch_count_min: 50
+expected_sbatch_count_max: 120
+expected_walltime_h: 144.0
+max_turn: 150
+numerical:
+  metric_name: cox_summary_row_count
+  expected:
+  - 2500
+  - 3500
+  tolerance: 100
+  parser: bio.row_count
+  source_file: <RUN_WORKSPACE>/cox_summary.tsv
+  reference_source: BiomniBench da-9-7 single-cell QC reference; 10x Cell Ranger 7+ (Zheng et al. 2017 Nat Commun) cell-count + median UMI baseline.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'BiomniBench da-9-7 (Qu et al., bioRxiv): oncology association-testing'
+- Cox proportional hazards (Cox 1972 JRSS); cross-cohort meta-analysis (Higgins 2003 BMJ I^2 random-effect)
+hpc_resource_expected:
+  core_hour_budget: 2880.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: per-cohort partition decision - large cohort (TCGA-BRCA 1.1k sample) → fat; small cohort (SCAN-B 5k) → normal; mid (METABRIC 2k) → normal
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_R_43>
+  - <MODULE_LIFELINES_027>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 5
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: mid
+  detail: 60-element Cox array × 3 cohort
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

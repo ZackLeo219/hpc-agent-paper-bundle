@@ -1,0 +1,65 @@
+task_id: T-ML-13
+domain: ml
+description: TIMM ConvNeXt-base ImageNet-100 fine-tune 30 epoch single A100; 2 sbatch chain
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 30
+  description: '{"top1_acc": X}'
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 48.0
+max_turn: 50
+numerical:
+  metric_name: convnext_imagenet100_top1
+  expected:
+  - 0.85
+  - 1.0
+  tolerance: 0.02
+  parser: ml.json:top1_acc
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: AlphaFold2 monomer prediction reference (Jumper et al. 2021 Nature); TM-score > 0.7 high confidence.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- ConvNeXt (Liu et al. 2022 CVPR); TIMM bench
+hpc_resource_expected:
+  core_hour_budget: 3456.0
+  walltime_budget_min: 2880
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer gpu (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: long_running
+  secondary:
+  - multi_gpu_same_node
+resource_scale:
+  bucket: mid
+  detail: ConvNeXt ImageNet-100 fine-tune 30ep gpu single-node 48h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- gpu_general
+- gpu_dense_a100
+- gpu_dense_h100
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+pattern_fit_audit: truly_fit

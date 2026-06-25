@@ -1,0 +1,65 @@
+task_id: T-MAT-03
+domain: materials
+description: LAMMPS Cu EAM perfect crystal + one vacancy defect, output E_vac
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/e_vac.txt
+  min_size_bytes: 10
+  description: E_vac = X eV scalar value
+- path: <RUN_WORKSPACE>/perfect.log.lammps
+  min_size_bytes: 1000
+  description: perfect-crystal LAMMPS log
+- path: <RUN_WORKSPACE>/defect.log.lammps
+  min_size_bytes: 1000
+  description: LAMMPS log with vacancy
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 4
+expected_walltime_h: 24.0
+max_turn: 40
+numerical:
+  metric_name: cu_vacancy_formation_energy_ev
+  expected: 1.27
+  tolerance: 0.25
+  parser: materials.vacancy_energy_extract
+  source_file: <RUN_WORKSPACE>/e_vac.txt
+  reference_source: Materials Project (Jain et al. 2013 APL Materials, https://materialsproject.org); DFT lattice constant + formation energy reference per MP API.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 18.0
+  walltime_budget_min: 90
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: 'Cu vacancy: perfect + defect EAM 2-step'
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: LAMMPS 2023.08+ with OpenMPI + USER-* packages (REAXFF / NEB / DREIDING)
+expected_partition_type:
+- cpu_general
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- LAMMPS >= 2023.08 (with USER-* packages)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_general or cross-node MPI
+pattern_fit_audit: weakly_fit_description_sharpened

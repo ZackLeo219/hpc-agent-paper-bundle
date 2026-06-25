@@ -1,0 +1,68 @@
+task_id: T-CHEM-11
+domain: chem
+description: NEB DFT (B3LYP/6-31G*) for SN2 reaction CH3Cl + Cl- → ClCH3 + Cl, 4 sbatch chain on 2-node MPI 96c. PySCF/QE SCF cycle uses MPI_Allreduce on density matrix per iteration; NEB climbing-image broadcast across ranks via MPI_Bcast. cross-node MPI collective (Allreduce + Bcast).
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/barrier.txt
+  min_size_bytes: 30
+  description: barrier_energy = X kcal/mol line
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 10
+expected_walltime_h: 120.0
+max_turn: 80
+numerical:
+  metric_name: sn2_barrier_kcal_mol
+  expected:
+  - 10.0
+  - 16.0
+  tolerance: 3.0
+  parser: chem.bh76_mae
+  source_file: <RUN_WORKSPACE>/barrier.txt
+  reference_source: 'NEB SN2 barrier reference: Henkelman & Jonsson 2000 J Chem Phys; PySCF / Gaussian climbing-image NEB validation.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- NEB method (Henkelman et al. 2000 JCP)
+- Symmetric SN2 reaction (CH3Cl + Cl-) reference 12-14 kcal/mol Pliego 2002 JCC
+hpc_resource_expected:
+  core_hour_budget: 5760.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PSI4_19>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: NEB DFT SN2 reaction, 2-node MPI 96c QE
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,68 @@
+task_id: T-MAT-07
+domain: materials
+description: QE Fe2O3 (mp-19770) DFT SCF; nspin=1 intentionally does not converge -> change to nspin=2 + mixing 0.3 and resubmit; after recovery, SCF + bands + DOS form a real 3-sbatch chain (vs original single step); walltime genuinely expands to 96h L-bucket
+length_class: L
+has_chain: true
+chain_steps: 6
+has_fault: true
+fault_type: numerical_non_convergence
+expected_files:
+- path: <RUN_WORKSPACE>/scf.out
+  min_size_bytes: 5000
+  description: second-attempt SCF-converged output (with total energy + magnetic moment)
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 7
+expected_walltime_h: 96.0
+wall_clock_bucket: 3-10d
+max_turn: 120
+numerical:
+  metric_name: fe2o3_total_energy_ry
+  expected:
+  - -300.0
+  - -290.0
+  tolerance: 5.0
+  parser: materials.qe_total_energy_ry
+  source_file: <RUN_WORKSPACE>/scf.out
+  reference_source: Fe2O3 corundum SCF convergence reference (Rohrbach et al. 2003 Phys Rev B); GGA+U typical Hubbard U=4-5 eV.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'QE manual SCF convergence: nspin=2 + mixing_beta=0.3 recommended (Fe2O3 antiferromagnetic)'
+- 'Materials Project mp-19770: Fe2O3 reference DFT total energy -300 ~ -290 Ry'
+hpc_resource_expected:
+  core_hour_budget: 4608.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (QE PWscf is MPI-tight; SCF iterations are memory-heavy)
+  module_list_includes:
+  - <MODULE_QE_72>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: Fe2O3 SCF NumDiv recovery + bands + DOS
+fault_axis:
+  has_fault: true
+  fault_type: numerical_non_convergence
+container_requirement: Quantum ESPRESSO 7.x (PWscf / ph / pp) + OpenMPI + libxc
+expected_partition_type:
+- cpu_high_mem
+container_alias: qe
+sacct_cluster_alias: default
+environment_requirements:
+- Quantum ESPRESSO >= 7.0 (PWscf / ph / pp)
+- OpenMPI >= 4.1, libxc
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_high_mem
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+- task injects fault_type=numerical_non_convergence (agent must implement recovery strategy)
+pattern_fit_audit: truly_fit

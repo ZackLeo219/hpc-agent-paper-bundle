@@ -1,0 +1,62 @@
+task_id: T-NUM-04
+domain: numerical
+description: PETSc 3D Poisson 320^3 = 32M unknowns; benchmark CG vs BiCGStab time + iteration count; 1 sbatch
+length_class: S
+wall_clock_bucket: <1d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/comparison.txt
+  min_size_bytes: 30
+  description: residual = X with method line
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 12.0
+max_turn: 30
+numerical:
+  metric_name: petsc_cg_iteration_count
+  expected: 800
+  tolerance: 200
+  parser: numerical.iteration_count
+  source_file: <RUN_WORKSPACE>/comparison.txt
+  reference_source: SLEPc eigenvalue solver reference (Hernandez et al. 2005 ACM TOMS); min eigenvalue convergence for SPD problems.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- PETSc (Balay 2024 ANL); BiCGStab vs CG sparse linear solver bench
+hpc_resource_expected:
+  core_hour_budget: 576.0
+  walltime_budget_min: 720
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PETSC_319>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: big_mem
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: PETSc CG vs BiCGStab 32M unknown 12h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PETSc 3.19+ with OpenMPI + Hypre / METIS / ScaLAPACK linear-algebra deps
+expected_partition_type:
+- cpu_general
+container_alias: petsc
+sacct_cluster_alias: default
+environment_requirements:
+- PETSc >= 3.19 + OpenMPI + Hypre
+- cluster partition supporting cpu_general or cpu_high_mem (sparse solver)
+pattern_fit_audit: recategorized
+pattern_fit_audit_previous_pattern: long_running
+pattern_fit_audit_reason: walltime 12h < 24h so not long_running, 32M sparse unknowns on a fat 48c node so big_mem

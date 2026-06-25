@@ -1,0 +1,60 @@
+task_id: T-NUM-02
+domain: numerical
+description: SLEPc Krylov-Schur, SuiteSparse mhd4800a (MHD physics), smallest 10 eigs
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/eigenvalues.txt
+  min_size_bytes: 100
+  description: '10 rows in Eigenvalue N: X format'
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 24.0
+max_turn: 30
+numerical:
+  metric_name: mhd4800a_smallest_eigenvalue
+  expected: 0.0
+  tolerance: 1e-6
+  parser: numerical.eigenvalue_min
+  source_file: <RUN_WORKSPACE>/eigenvalues.txt
+  reference_source: SuiteSparse mhd4800a problem (Davis & Hu 2011 ACM TOMS); GMRES iteration reference per matrix conditioning.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 18.0
+  walltime_budget_min: 90
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PETSC_319>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: long_running
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: SLEPc small mhd4800a eigvec <24h smoke
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PETSc 3.19+ with OpenMPI + Hypre / METIS / ScaLAPACK linear-algebra deps
+expected_partition_type:
+- cpu_general
+container_alias: petsc
+sacct_cluster_alias: default
+environment_requirements:
+- PETSc >= 3.19 + OpenMPI + Hypre
+- cluster partition supporting cpu_general or cpu_high_mem (sparse solver)
+pattern_fit_audit: recategorized
+pattern_fit_audit_previous_pattern: interactive_burst
+pattern_fit_audit_reason: walltime 24h is not interactive (<= 5h), a 24h SLEPc SVD counts as long_running

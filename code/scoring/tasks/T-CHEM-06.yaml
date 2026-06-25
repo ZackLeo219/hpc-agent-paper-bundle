@@ -1,0 +1,71 @@
+task_id: T-CHEM-06
+domain: chem
+description: MD17 aspirin 10k frames -> NequIP equivariant force-field training (E(3)-equivariant vs SchNet's invariant SchNet); 4-sbatch chain - data prep -> train (epoch 200) -> test MAE eval -> 100 ps MD validation; energy MAE < 0.3 kcal/mol (NequIP paper Batzner 2022 baseline)
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/test_mae.txt
+  min_size_bytes: 50
+  description: energy_MAE = X + force_MAE = Y (kcal/mol)
+- path: <RUN_WORKSPACE>/nequip_aspirin.pt
+  min_size_bytes: 100000
+  description: '[chain] trained NequIP checkpoint (input for downstream MD validation)'
+- path: <RUN_WORKSPACE>/md_validation.traj
+  min_size_bytes: 50000
+  description: '[chain] 100 ps MD with NequIP-NN trajectory (validation step)'
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 72.0
+max_turn: 100
+numerical:
+  metric_name: nequip_energy_mae_kcal_mol
+  expected: 0.3
+  tolerance: 0.1
+  parser: chem.labeled_value
+  source_file: <RUN_WORKSPACE>/test_mae.txt
+  reference_source: MD17 aspirin reference (Chmiela et al. 2017 Sci Adv) DFT@PBE+vdW energies + forces for ML potential benchmarking.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- NequIP equivariant message-passing (Batzner 2022 Nat Commun); aspirin MD17 MAE ~0.3 kcal/mol
+- MD17 dataset (Chmiela 2017 Sci Adv)
+hpc_resource_expected:
+  core_hour_budget: 1728.0
+  walltime_budget_min: 4320
+  gpu_util_min: 0.7
+decision_axis_expected:
+  partition_choice: prefer gpu (NequIP training needs GPU; small molecule fits A100-40)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  - <MODULE_NEQUIP_06>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: multi_gpu_same_node
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: NequIP equivariant force-field gpu_high_mem training
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- gpu_general
+- gpu_dense_a100
+- gpu_dense_h100
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

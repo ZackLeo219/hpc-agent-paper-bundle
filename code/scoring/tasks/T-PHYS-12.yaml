@@ -1,0 +1,70 @@
+task_id: T-PHYS-12
+domain: physics
+description: MILC HISQ action lattice QCD 32^3×64 β=6.0 quenched 200 trajectories, plaquette + topological charge, 4-node 192-rank cross-node MPI 4D lattice decomposition; gauge halo exchange via MPI_Sendrecv between adjacent ranks + plaquette sum via MPI_Allreduce per trajectory (MILC code, Bernard et al. 2001 PRD). cross-node MPI collective (Sendrecv + Allreduce per traj).
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 1
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/plaquette_summary.txt
+  min_size_bytes: 30
+  description: plaquette_avg = X
+- path: <RUN_WORKSPACE>/topo_charge.csv
+  min_size_bytes: 5000
+  description: 200 trajectory topological charge
+expected_sbatch_count_min: 5
+expected_sbatch_count_max: 15
+expected_walltime_h: 288.0
+max_turn: 200
+numerical:
+  metric_name: lattice_qcd_plaquette_avg
+  expected:
+  - 0.59
+  - 0.62
+  tolerance: 0.01
+  parser: physics.plaquette_avg_extract
+  source_file: <RUN_WORKSPACE>/plaquette_summary.txt
+  reference_source: MILC HISQ lattice QCD (Bazavov et al. 2010 RMP); plaquette average reference per beta = 6.0.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'MILC code (Bernard et al. 2001 PRD): β=6.0 plaquette ≈ 0.594'
+- HISQ action (Follana et al. 2007 PRD)
+- 'extreme task (≥10-day): large-lattice long ensemble'
+hpc_resource_expected:
+  core_hour_budget: 13824.0
+  walltime_budget_min: 17280
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (MILC HISQ MPI tight; long-time ensemble 12 day)
+  module_list_includes:
+  - <MODULE_MILC_78>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary:
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: MILC HISQ 32^3×64 lattice QCD, 4-node MPI 192c
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: MILC lattice QCD + OpenMPI + LAPACK (Wilson/HISQ actions)
+expected_partition_type:
+- cpu_high_mem
+container_alias: lqcd
+sacct_cluster_alias: default
+environment_requirements:
+- MILC lattice QCD + OpenMPI
+- cluster partition supporting cross-node MPI (>= 4 nodes)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

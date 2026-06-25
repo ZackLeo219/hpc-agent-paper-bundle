@@ -1,0 +1,70 @@
+task_id: T-MAT-14
+domain: materials
+description: CP2K AIMD melt-quench 256-atom amorphous SiO₂ 50 ps, RDF g(Si-O); 4 sbatch chain
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/rdf_SiO.dat
+  min_size_bytes: 500
+  description: g(Si-O) RDF
+- path: <RUN_WORKSPACE>/peak_summary.txt
+  min_size_bytes: 20
+  description: first_peak_A = X angstrom
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 168.0
+max_turn: 100
+numerical:
+  metric_name: amorphous_sio2_si_o_peak_angstrom
+  expected:
+  - 1.55
+  - 1.7
+  tolerance: 0.05
+  parser: materials.labeled_value
+  source_file: <RUN_WORKSPACE>/peak_summary.txt
+  reference_source: NequIP equivariant neural network potential (Batzner et al. 2022 Nat Commun); MD17 force MAE reference < 0.05 eV/Å.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Amorphous SiO₂ Si-O bond ≈ 1.62 Å (Sarnthein et al. 1995 PRB)
+- CP2K AIMD (Kühne 2020 JCP)
+hpc_resource_expected:
+  core_hour_budget: 8064.0
+  walltime_budget_min: 10080
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_CP2K_2024>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: long_running
+  secondary:
+  - big_mem
+resource_scale:
+  bucket: large
+  detail: CP2K AIMD amorphous SiO2 256-atom 50ps, 168h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: CP2K 2024.x + libint + libxc + SIRIUS + ELPA (AIMD)
+expected_partition_type:
+- cpu_high_mem
+container_alias: cp2k
+sacct_cluster_alias: default
+environment_requirements:
+- CP2K >= 2024.x (with libint + libxc)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_high_mem (>= 256 GB RAM)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,69 @@
+task_id: T-BIO-10
+domain: bio
+description: 5 sample 10x Multiome ATAC bwa-mem2 + macs2 peak call + ChromVAR motif, 4 sbatch
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 6
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/peaks.bed
+  min_size_bytes: 200000
+  description: combined ATAC peaks, >= 50k rows
+- path: <RUN_WORKSPACE>/motif_score.csv
+  min_size_bytes: 10000
+  description: ChromVAR motif activity, ≥ 100 motif
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 10
+expected_walltime_h: 72.0
+max_turn: 80
+numerical:
+  metric_name: atac_peak_count
+  expected:
+  - 100000
+  - 500000
+  tolerance: 50000
+  parser: bio.row_count
+  source_file: <RUN_WORKSPACE>/peaks.bed
+  reference_source: 10x Multiome ATAC PBMC 3k cellranger-arc 2.0.0 reference (https://cf.10xgenomics.com summary.csv 2711 cells QC verified).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- ENCODE ATAC-Seq pipeline; macs2 (Zhang et al. 2008 Genome Biol)
+- ChromVAR (Schep et al. 2017 Nat Methods)
+- 10x Multiome ATAC tutorial
+hpc_resource_expected:
+  core_hour_budget: 3456.0
+  walltime_budget_min: 4320
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: 4-sbatch ATAC bwa-mem2 + sort + macs2 + chromvar
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+pattern_fit_audit: truly_fit

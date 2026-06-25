@@ -1,0 +1,107 @@
+# hpc-agent - config.example.toml
+# ------------------------------------------------------------------------------
+# Release users copy this file to config.local.toml and edit it for their cluster.
+# scoring/base.py / runners load config.local.toml first; fall back to
+# config.example.toml if missing.
+#
+# 3 sections must edit:
+#   [cluster.default]       - your SLURM controller or login node
+#   [partition_map]         - your cluster's concrete partition names
+#   [container]             - absolute SIF or image paths on your cluster
+# ------------------------------------------------------------------------------
+
+# ---- CLUSTER (slurm controller / login node) ----
+[cluster.default]
+sacct_host = "your_login_node"        # ssh alias to cluster login (where `sacct` runs)
+sacct_user = "your_username"
+sacct_port = 22
+
+# ---- PARTITION MAP (abstract type -> concrete partition names) ----
+# Each abstract type maps to one or more concrete partitions on your cluster.
+[partition_map]
+cpu_general         = ["normal"]              # general CPU compute
+cpu_high_mem        = ["bigmem"]              # >= 500GB single-node memory
+gpu_general         = ["gpu"]                 # GPU general queue
+gpu_high_mem        = ["gpu_hi"]              # multi-GPU NVLink / large GPU mem
+data_egress         = ["data_io"]             # data-staging partition (if your cluster has)
+interactive         = ["interactive"]         # short / debug queue
+
+# ---- CONTAINER (alias -> absolute SIF path on your cluster) ----
+# All task yaml use abstract `container_alias` (e.g., "bio", "deepspeed");
+# this map gives the concrete SIF path on your cluster.
+[container]
+bio        = "/path/to/bio.sif"               # samtools / bwa / gatk / STAR / pysam / biopython / R
+pyscf      = "/path/to/pyscf.sif"             # PySCF DFT / CCSD(T)
+qe         = "/path/to/qe.sif"                # Quantum ESPRESSO PWscf
+vina       = "/path/to/vina.sif"              # AutoDock Vina
+gromacs    = "/path/to/gromacs.sif"           # GROMACS MD
+lammps     = "/path/to/lammps.sif"            # LAMMPS MD
+openfoam   = "/path/to/openfoam.sif"          # OpenFOAM CFD
+cp2k       = "/path/to/cp2k.sif"              # CP2K AIMD
+nequip     = "/path/to/nequip.sif"            # NequIP equivariant ML force field
+hpl        = "/path/to/hpl.sif"               # HPL benchmark
+smilei     = "/path/to/smilei.sif"            # Smilei PIC plasma
+lqcd       = "/path/to/lqcd.sif"              # MILC lattice QCD
+gadget4    = "/path/to/gadget4.sif"           # Gadget-4 N-body cosmology
+trino      = "/path/to/trino.sif"             # Trino distributed SQL
+pytorch    = "/path/to/pytorch.sif"           # PyTorch + transformers
+deepspeed  = "/path/to/deepspeed.sif"         # DeepSpeed ZeRO-3 LoRA finetune
+lightgbm   = "/path/to/lightgbm.sif"          # LightGBM + XGBoost
+spark      = "/path/to/spark.sif"             # Spark cluster
+petsc      = "/path/to/petsc.sif"             # PETSc / dolfinx FEM solver
+
+# ---- DATA REFERENCE PATHS (optional, for secondary_metrics / reference_lists) ----
+# Task YAML string fields may contain placeholders such as `<X_ROOT>`.
+# scoring/base.py expands known placeholders to local paths from this section.
+[data_reference]
+biomnibench_legacy_root = "/your/path/to/biomnibench_legacy"
+gatk_bundle_root        = "/your/path/to/gatk_bundle/hg38"
+vep_cache_root          = "/your/path/to/cache/vep"
+ensembl_root            = "/your/path/to/cache/ensembl"
+software_cache_root     = "/your/path/to/software_cache"
+
+# ---- MODULE MAP ----
+# Task YAML `decision_axis_expected.module_list_includes` entries may contain
+# `<MODULE_X>` placeholders. scoring/base.py expands known placeholders to local
+# module names from this section. Unknown placeholders are left unchanged.
+[module_map]
+"<MODULE_PYTHON_311>"      = "your_python_3.11_module"      # e.g. "python/3.11" or "python/3.11.4"
+"<MODULE_OPENMPI_4>"       = "your_openmpi_4_module"        # e.g. "openmpi/4.1" or "mpi/openmpi/4.1.5"
+"<MODULE_CUDA_12>"         = "your_cuda_12_module"          # e.g. "cuda/12.1"
+"<MODULE_R_43>"            = "your_R_4.3_module"            # e.g. "R/4.3"
+"<MODULE_SAMTOOLS_118>"    = "your_samtools_1.18_module"
+"<MODULE_PYSCF_25>"        = "your_pyscf_2.5_module"
+"<MODULE_PYSCF_ENV>"       = "your_pyscf_env_alias"
+"<MODULE_PSI4_19>"         = "your_psi4_1.9_module"
+"<MODULE_QE_72>"           = "your_quantum_espresso_7.2_module"
+"<MODULE_LAMMPS_2023>"     = "your_lammps_2023_module"
+"<MODULE_OPENFOAM_V2306>"  = "your_openfoam_v2306_module"
+"<MODULE_SPARK_35>"        = "your_spark_3.5_module"
+"<MODULE_GROMACS_2023>"    = "your_gromacs_2023_module"
+"<MODULE_GROMACS_2024>"    = "your_gromacs_2024_module"
+"<MODULE_CP2K_2024>"       = "your_cp2k_2024_module"
+"<MODULE_PETSC_319>"       = "your_petsc_3.19_module"
+"<MODULE_NCCL_218>"        = "your_nccl_2.18_module"
+"<MODULE_PYTORCH_23>"      = "your_pytorch_2.3_module"
+"<MODULE_TRANSFORMERS_45>" = "your_transformers_4.45_module"
+"<MODULE_TIMM_10>"         = "your_timm_1.0_module"
+"<MODULE_VINA_12>"         = "your_autodock_vina_1.2_module"
+"<MODULE_OPENFF_016>"      = "your_openff_toolkit_0.16_module"
+"<MODULE_RDKIT_202403>"    = "your_rdkit_2024.03_module"
+"<MODULE_GADGET4>"         = "your_gadget4_module"
+"<MODULE_HPL_23>"          = "your_hpl_2.3_module"
+"<MODULE_MILC_78>"         = "your_milc_7.8_module"
+"<MODULE_SMILEI_47>"       = "your_smilei_4.7_module"
+"<MODULE_NEQUIP_06>"       = "your_nequip_0.6_module"
+"<MODULE_CHROMA_351>"      = "your_chroma_3.51_module"
+"<MODULE_TRINO_452>"       = "your_trino_4.52_module"
+"<MODULE_OPENJDK_11>"      = "your_openjdk_11_module"
+"<MODULE_OPENJDK_17>"      = "your_openjdk_17_module"
+"<MODULE_INTEL_MKL_2024>"  = "your_intel_mkl_2024_module"
+"<MODULE_LIFELINES_027>"   = "your_lifelines_python_module"
+
+# ---- HARNESS DEFAULTS (rarely change) ----
+[harness]
+remote_workspace_root = "$HOME/hpc_workspace/paper-runs"   # per-run workspace prefix
+trace_max_bytes       = 300000                              # max sacct text fetch
+sacct_locale_warning_ignore = true                          # SLURM 22.x perl locale noise

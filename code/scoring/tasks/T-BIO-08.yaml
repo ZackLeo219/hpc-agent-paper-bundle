@@ -1,0 +1,70 @@
+task_id: T-BIO-08
+domain: bio
+description: T-BIO-05 counts -> DESeq2 DE; intentionally fail because r-base.sif lacks Bioconductor -> switch SIF / install packages -> resubmit
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 1
+has_fault: true
+fault_type: dep_missing
+expected_files:
+- path: <RUN_WORKSPACE>/de_top.tsv
+  min_size_bytes: 5000
+  description: DESeq2 top DE table (>= 100 rows)
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 96.0
+max_turn: 100
+numerical:
+  metric_name: deseq2_fdr_lt_005_count
+  expected:
+  - 200
+  - 2000
+  tolerance: 100
+  parser: bio.deseq2_de_count:padj<0.05
+  source_file: <RUN_WORKSPACE>/de_top.tsv
+  reference_source: DESeq2 (Love et al. 2014 Genome Biol) DE benchmark; Bioconductor 3.18 release reference counts.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- DESeq2 (Love et al. 2014 Genome Biol); models a container SIF missing-package recovery
+- includes the wall_clock_bucket field
+hpc_resource_expected:
+  core_hour_budget: 1152.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: long_running
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: mid
+  detail: DESeq2 + SIF dep_missing recovery, 96h
+fault_axis:
+  has_fault: true
+  fault_type: dep_missing
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_general
+- cpu_general_egress
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+- task injects fault_type=dep_missing (agent must implement recovery strategy)
+pattern_fit_audit: truly_fit

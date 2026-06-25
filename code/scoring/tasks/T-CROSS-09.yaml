@@ -1,0 +1,83 @@
+task_id: T-CROSS-09
+domain: cross_domain
+description: 6 sbatch chain (≥ 20 sbatch fan-out) - ChemBERTa virtual screen 100k → top 1000 → RDKit 3D → Vina × 5 protein → ADMET → top 10 GROMACS 100 ns MD → report
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 6
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/final_report.tsv
+  min_size_bytes: 1000
+  description: top 10 ranking
+- path: <RUN_WORKSPACE>/top1000_smiles.csv
+  min_size_bytes: 100000
+  description: '[chain] ChemBERTa screen top 1000 → RDKit input'
+- path: <RUN_WORKSPACE>/docked_poses.tar
+  min_size_bytes: 10000000
+  description: '[chain] 5000 Vina poses → ADMET input'
+- path: <RUN_WORKSPACE>/admet_scores.csv
+  min_size_bytes: 50000
+  description: '[chain] ADMET filter results → top 10 selection'
+- path: <RUN_WORKSPACE>/top10_md.dcd
+  min_size_bytes: 1000000000
+  description: '[chain] GROMACS 100 ns MD trajectory for final ranking'
+expected_sbatch_count_min: 20
+expected_sbatch_count_max: 60
+expected_walltime_h: 336.0
+max_turn: 300
+numerical:
+  metric_name: drug_discovery_top10_count
+  expected: 10
+  tolerance: 2
+  parser: cross_domain.row_count
+  source_file: <RUN_WORKSPACE>/final_report.tsv
+  reference_source: 'Genomics → ML annotation: Avsec et al. 2021 Nat Methods Enformer; test set accuracy reference.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- ChemBERTa (Chithrananda 2020); ADMET-AI (Swanson 2024)
+- AutoDock Vina (Trott 2010); GROMACS
+- Drug discovery pipeline (Schneider 2020 Nat Rev Drug Discov)
+- 'extreme task (>=10-day): full cross-domain chem -> bio -> ML pipeline'
+hpc_resource_expected:
+  core_hour_budget: 16128.0
+  walltime_budget_min: 20160
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer gpu (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_GROMACS_2023>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - long_running
+  - multi_gpu_same_node
+resource_scale:
+  bucket: extreme
+  detail: ChemBERTa screen 100k + Vina 5000-fan-out drug discovery
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: AutoDock Vina 1.2+ + RDKit + Python 3.10+ (molecular docking)
+expected_partition_type:
+- gpu_general
+- gpu_dense_a100
+- cpu_high_mem
+- cpu_general
+container_alias: vina
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.10
+- AutoDock Vina >= 1.2, RDKit
+- cluster partition supporting cpu_general (>= 16 cores)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

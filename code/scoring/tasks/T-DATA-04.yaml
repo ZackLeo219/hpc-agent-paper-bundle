@@ -1,0 +1,62 @@
+task_id: T-DATA-04
+domain: data
+description: T-BIO-03 1KG EUR VCF → Parquet → DuckDB per-chr variant count + MAF
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/per_chr_summary.tsv
+  min_size_bytes: 500
+  description: 22 rows (chr, n_snv, n_indel, mean_maf)
+- path: <RUN_WORKSPACE>/total_summary.json
+  min_size_bytes: 50
+  description: includes total_snv + total_indel fields
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 30.0
+max_turn: 50
+numerical:
+  metric_name: vcf_parquet_chr_count
+  expected: 22
+  tolerance: 0
+  parser: data.row_count
+  source_file: <RUN_WORKSPACE>/per_chr_summary.tsv
+  reference_source: Spark MLlib reference (Meng et al. 2016 JMLR); KMeans on 100M samples convergence iteration count.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 96.0
+  walltime_budget_min: 120
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENJDK_11>
+  - <MODULE_SPARK_35>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: VCF→Parquet→DuckDB chain 2-stage
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Apache Spark 3.5+ with PySpark + JVM 11/17
+expected_partition_type:
+- cpu_general
+container_alias: spark
+sacct_cluster_alias: default
+environment_requirements:
+- Apache Spark >= 3.5 + PySpark + JVM 11/17
+- cluster partition supporting cpu_general or cpu_high_mem (distributed worker pool)
+pattern_fit_audit: truly_fit

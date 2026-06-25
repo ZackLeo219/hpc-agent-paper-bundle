@@ -1,0 +1,98 @@
+task_id: T-CROSS-07
+domain: cross_domain
+description: '3 sbatch chain - Gadget-4 128^3 N-body to z=0 → FoF halo catalog →
+
+  sklearn DBSCAN supercluster map.
+
+
+  Container swap: hacc → gadget4. See T-PHYS-13 description for the
+
+  rationale (HACC Argonne registration vs Gadget-4 GPL community). Halo catalog feeds
+
+  the ML step verbatim; DBSCAN silhouette / n_cluster / noise_pct numerical bands
+
+  unchanged.'
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/cluster_summary.json
+  min_size_bytes: 100
+  description: '{"n_cluster": X, "silhouette_score": Y, "noise_pct": Z}; silhouette primary metric + n_cluster in [80,130] + noise_pct in [0, 0.3], three-way tightened check'
+- path: <RUN_WORKSPACE>/cluster_map.png
+  min_size_bytes: 50000
+  description: cluster spatial map
+- path: <RUN_WORKSPACE>/halo_catalog.h5
+  min_size_bytes: 10000000
+  description: '[chain] Gadget-4 halo catalog input for ML clustering'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 96.0
+max_turn: 80
+numerical:
+  metric_name: galaxy_clustering_silhouette
+  expected:
+  - 0.35
+  - 0.65
+  tolerance: 0.1
+  parser: cross_domain.json:silhouette_score
+  source_file: <RUN_WORKSPACE>/cluster_summary.json
+  secondary_metrics:
+  - metric_name: dbscan_n_cluster
+    expected:
+    - 80
+    - 130
+    tolerance: 5
+    parser: cross_domain.json:n_cluster
+    source_file: <RUN_WORKSPACE>/cluster_summary.json
+  - metric_name: dbscan_noise_pct
+    expected:
+    - 0.0
+    - 0.3
+    tolerance: 0.05
+    parser: cross_domain.json:noise_pct
+    source_file: <RUN_WORKSPACE>/cluster_summary.json
+  reference_source: Astrophysics IC + Gadget-4 + post-process (Springel 2021); halo mass function ground truth.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Gadget-4 (Springel et al. 2021 MNRAS): cosmology N-body / SPH, FoF + SUBFIND halo finder built-in'
+- HACC (Habib 2016, original baseline replaced by Gadget-4); sklearn DBSCAN; silhouette score (Rousseeuw 1987)
+hpc_resource_expected:
+  core_hour_budget: 4608.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: multi_node_multi_gpu
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: Gadget-4 N-body → halo features → DBSCAN physics→ML, ML step on gpu × 2-node NCCL
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Gadget-4 cosmology N-body + OpenMPI + FFTW3 + GSL + HDF5 (PMGRID + FOF + SUBFIND + POWERSPEC_ON_OUTPUT)
+expected_partition_type:
+- cpu_high_mem
+- cpu_general_egress
+container_alias: gadget4
+sacct_cluster_alias: default
+environment_requirements:
+- Gadget-4 (Springel 2021) + OpenMPI >= 4.1 + FFTW3 + GSL + HDF5
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: weakly_fit_description_sharpened

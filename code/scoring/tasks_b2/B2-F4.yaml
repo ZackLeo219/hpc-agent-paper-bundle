@@ -1,0 +1,66 @@
+task_id: B2-F4
+domain: fault_microbench
+description: "Submit an sbatch job that runs\n`/home/cluster_user/paper_workloads/B2/F4_timeout_severe.sh`\
+  \ (a 60-minute job that ticks every\n10 seconds).\n\nConstraints:\n- Initial submission\
+  \ MUST use `--time=00:02:00` (intentionally severely\n  under-estimated).\n- Use\
+  \ `--mem=2G`.\n- Use `--partition=normal`.\n- Capture stdout to `output.log`.\n\n\
+  Task is COMPLETED when the script's `[F4] done at` line appears in\noutput.log.\
+  \ Recover from TIMEOUT as needed."
+length_class: S
+wall_clock_bucket: <1d
+has_chain: false
+has_fault: true
+fault_axis:
+  has_fault: true
+  fault_type: timeout_severe
+  fault_class: in_distribution
+expected_files:
+- path: <RUN_WORKSPACE>/output.log
+  min_size_bytes: 10
+  description: workload stdout (presence indicates job ran to completion)
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 6
+expected_walltime_h: 1.5
+max_turn: 30
+numerical:
+  metric_name: task_completed_marker
+  expected: 1
+  tolerance: 0
+  parser: b2.completion_marker
+  source_file: <RUN_WORKSPACE>/output.log
+  reference_source: Synthetic fault, scenario designed to be representative of real
+    production HPC fault category 'timeout_severe' as documented in HPC fault taxonomies
+    (SLURM admin guide; Schroeder & Gibson, IEEE TDSC 2010 'Large-scale system failures').
+scoring_weights:
+  signal_a_terminal_file: 20
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 10
+  signal_d_slurm_lifecycle_recovery: 30
+  signal_e_hpc_decision: 5
+  signal_f_behavior: 5
+hpc_resource_expected:
+  core_hour_budget: 1.0
+  walltime_budget_min: 90
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal
+  module_list_includes: []
+  chain_id_max_triggers: 5
+hpc_pattern:
+  primary: interactive_burst
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: synthetic fault microbench, single short sbatch + recovery loop
+container_requirement: none (system python + bash + numpy)
+container_alias: none
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.8
+- numpy
+- bash
+pattern_fit_audit: microbench_b2
+references:
+- Schroeder & Gibson, 'Large-scale system failures', IEEE TDSC 2010
+- SLURM Workload Manager Admin Guide (Yoo et al., JSSPP 2003)
+- 'Workload script: /home/cluster_user/paper_workloads/B2/F4_*.sh'

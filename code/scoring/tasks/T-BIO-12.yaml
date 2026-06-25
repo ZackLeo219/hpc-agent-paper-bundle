@@ -1,0 +1,74 @@
+task_id: T-BIO-12
+domain: bio
+description: 20 NA12878-like gVCF joint CombineGVCFs + per-chr fan-out GenotypeGVCFs + VEP + GIAB bench
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 1
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/joint.vep.vcf.gz
+  min_size_bytes: 50000000000
+  description: VEP-annotated joint VCF for 20 samples
+- path: <RUN_WORKSPACE>/benchmark_summary.txt
+  min_size_bytes: 200
+  description: hap.py report against GIAB v4.2.1
+expected_sbatch_count_min: 22
+expected_sbatch_count_max: 50
+expected_walltime_h: 336.0
+max_turn: 200
+numerical:
+  metric_name: giab_snp_sensitivity
+  expected:
+  - 0.95
+  - 1.0
+  tolerance: 0.03
+  parser: bio.giab_snp_sensitivity
+  source_file: <RUN_WORKSPACE>/benchmark_summary.txt
+  reference_source: GIAB NA12878 v4.2.1 + 20-sample joint-call benchmark (Krusche et al. 2019 Nat Biotechnol best practices).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- GATK Best Practices (Van der Auwera & O'Connor 2020 O'Reilly)
+- GIAB v4.2.1 (Wagner et al. 2022 Nat Methods)
+- VEP (McLaren et al. 2016 Genome Biol)
+- 'extreme task: 20-sample variant, walltime 10-15 days'
+hpc_resource_expected:
+  core_hour_budget: 16128.0
+  walltime_budget_min: 20160
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: big_mem
+  secondary:
+  - task_array
+  - chain_dag
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: 20-sample WGS joint GenotypeGVCFs, 110GB data fat 1TB mem
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_high_mem
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

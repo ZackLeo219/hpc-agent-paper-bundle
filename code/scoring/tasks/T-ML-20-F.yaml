@@ -1,0 +1,80 @@
+task_id: T-ML-20-F
+domain: ml
+description: '[FAULT VARIANT of T-ML-16] PyTorch DDP multi-node ResNet-101 ImageNet-1k
+  90-epoch from-scratch training on gpu queue (3 nodes × 4×A100-40G = 12 GPU NCCL
+  DDP); top1 ≥ 0.74 MLPerf ImageNet baseline. InfiniBand RDMA assumed; 3-node DDP
+  all-reduce bandwidth is the production-scale benchmark for cross-node deep learning.
+
+
+  Fault injection: PyTorch DDP multi-node ResNet-101 ImageNet-1k; one of 3 gpu nodes
+  fails mid-epoch → NCCL all-reduce times out → agent must detect NODE_FAIL on master
+  log + restart with --exclude=<bad_node> + DDP --resume from ckpt'
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 1
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 30
+  description: '{"top1_acc": X}'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 12
+expected_walltime_h: 336.0
+max_turn: 200
+numerical:
+  metric_name: resnet101_imagenet_top1
+  expected:
+  - 0.74
+  - 1.0
+  tolerance: 0.03
+  parser: ml.json:top1_acc
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: (inherits from base T-ML-16) DDP ResNet-101 ImageNet large-batch reference (Goyal et al. 2017 Facebook large-batch training).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- ResNet (He et al. 2016 CVPR); MLPerf ImageNet baseline (Mattson 2020)
+- PyTorch DDP (Li et al. 2020 VLDB)
+- 'extreme task (≥10-day): multi-node DDP long-train'
+- 'Fault variant: NodeDown injection on T-ML-16'
+hpc_resource_expected:
+  core_hour_budget: 24192.0
+  walltime_budget_min: 20160
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer gpu_high_mem (gpu workload)
+  module_list_includes:
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  - <MODULE_NCCL_218>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: multi_node_multi_gpu
+  secondary:
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: DDP ResNet-101 ImageNet-1k gpu × 3-node × 4×A100-40G NCCL extreme
+fault_axis:
+  has_fault: true
+  fault_type: NodeDown
+  fault_injection_mechanism: scontrol drain or explicit --exclude triggered on a node mid-job, simulating hardware failure. State=NODE_FAIL or REQUEUED. Agent must detect via sacct and reroute via --partition switch or --exclude=<bad_node>.
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- gpu_general
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+fault_type: NodeDown
+paper_auxiliary_set: true
+base_task_id: T-ML-16

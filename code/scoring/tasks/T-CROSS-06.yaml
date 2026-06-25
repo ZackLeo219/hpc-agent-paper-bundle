@@ -1,0 +1,83 @@
+task_id: T-CROSS-06
+domain: cross_domain
+description: 4 sbatch chain - PySCF water 500 frame DFT E+F → SchNet train → LAMMPS-NN 100 ps MD → RDF g(O-O)
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/rdf_OO_peak.txt
+  min_size_bytes: 20
+  description: first_peak_A = X angstrom
+- path: <RUN_WORKSPACE>/dft_dataset.npz
+  min_size_bytes: 1000000
+  description: '[chain] PySCF DFT E+F ground truth for SchNet training'
+- path: <RUN_WORKSPACE>/schnet.pt
+  min_size_bytes: 1000000
+  description: '[chain] trained SchNet weights input for LAMMPS-NN'
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 144.0
+max_turn: 100
+numerical:
+  metric_name: water_OO_peak_angstrom
+  expected:
+  - 2.7
+  - 2.9
+  tolerance: 0.05
+  parser: cross_domain.final_value:first_peak_A
+  source_file: <RUN_WORKSPACE>/rdf_OO_peak.txt
+  secondary_metrics:
+  - metric_name: schnet_train_energy_mae_kcal_mol
+    expected:
+    - 0.0
+    - 1.0
+    tolerance: 0.2
+    parser: cross_domain.final_value:schnet_energy_mae_kcal_mol
+    source_file: <RUN_WORKSPACE>/rdf_OO_peak.txt
+  reference_source: 'Climate ERA5 + ML emulator + CFD: Bonavita et al. 2023 ECMWF reanalysis reference + climate ML benchmark.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- SchNet (Schütt 2017 NeurIPS); Open Catalyst Project (Chanussot 2021)
+- Water O-O peak experimental ≈ 2.8 Å
+hpc_resource_expected:
+  core_hour_budget: 6912.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer normal (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_PYSCF_ENV>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: multi_gpu_same_node
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: PySCF→SchNet→LAMMPS-NN MD 4-stage cross-domain mat-chem-ML
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: NequIP 0.5+ + PyTorch 1.11+ + e3nn (equivariant ML force-field)
+expected_partition_type:
+- cpu_general
+- cpu_high_mem
+- gpu_general
+container_alias: nequip
+sacct_cluster_alias: default
+environment_requirements:
+- NequIP >= 0.5, PyTorch >= 2.x, e3nn
+- cluster partition supporting gpu_general (>= 1 GPU)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

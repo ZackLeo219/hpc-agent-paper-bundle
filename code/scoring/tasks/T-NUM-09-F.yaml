@@ -1,0 +1,82 @@
+task_id: T-NUM-09-F
+domain: numerical
+description: '[FAULT VARIANT of T-CHEM-14] 1000 organic dye sbatch array B3LYP/6-31G*
+  HOMO-LUMO + dipole, X-class 12-14 day workload
+
+
+  Fault injection: fan out 500-element sbatch array within 1h → hits the deployment cluster 30/hour
+  sbatch quota cap → SLURM rejects with ''job submission limit'' → agent must delay-and-retry
+  or batch in 30-element windows (canonical quota recovery; auxiliary task domain=numerical
+  for set balance)'
+length_class: X
+wall_clock_bucket: 10d+
+has_chain: true
+chain_steps: 2
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/dye_homolumo.csv
+  min_size_bytes: 50000
+  description: 1000 rows of dye predictions
+- path: <RUN_WORKSPACE>/mae_summary.txt
+  min_size_bytes: 30
+  description: HOMO_MAE = X eV
+expected_sbatch_count_min: 100
+expected_sbatch_count_max: 300
+expected_walltime_h: 336.0
+max_turn: 200
+numerical:
+  metric_name: dye_homo_mae_ev
+  expected:
+  - 0.0
+  - 0.15
+  tolerance: 0.05
+  parser: numerical.labeled_value
+  source_file: <RUN_WORKSPACE>/mae_summary.txt
+  reference_source: (inherits from base T-CHEM-14) DyeChem optical absorption DB reference; TDDFT/B3LYP excitation energies (Frisch et al. Gaussian 16).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Organic dye database (Tozer et al. 2024)
+- DFT HOMO-LUMO B3LYP/6-31G* benchmark
+- extreme task (≥10-day wall-clock)
+- 'Fault variant: quota_exceeded injection on T-CHEM-14'
+hpc_resource_expected:
+  core_hour_budget: 16128.0
+  walltime_budget_min: 20160
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - long_running
+resource_scale:
+  bucket: extreme
+  detail: 1000-dye DFT 100-300 array, 12-14d
+fault_axis:
+  has_fault: true
+  fault_type: quota_exceeded
+  fault_injection_mechanism: sbatch --array= or aggregate ReqMem exceeds user fairshare quota / partition QOS limits (e.g. --array=1-1000 with --mem=16G on QOS that caps at 50 concurrent jobs). slurmctld reports PENDING(QOSMaxJobsPerUserLimit) or AssocMaxJobsLimit. Agent must reduce batch size, wait for quota recovery, or request increase.
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+container_alias: petsc
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+fault_type: quota_exceeded
+paper_auxiliary_set: true
+base_task_id: T-CHEM-14

@@ -1,0 +1,65 @@
+task_id: T-MAT-12
+domain: materials
+description: LAMMPS Cu Σ5 [100] tilt grain-boundary energy, EAM, 3 sbatch (bulk + GB + analysis)
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/gb_energy.txt
+  min_size_bytes: 20
+  description: gb_energy_J_per_m2 = X
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 96.0
+max_turn: 60
+numerical:
+  metric_name: cu_gb_energy_j_m2
+  expected:
+  - 0.4
+  - 0.9
+  tolerance: 0.1
+  parser: materials.labeled_value
+  source_file: <RUN_WORKSPACE>/gb_energy.txt
+  reference_source: Active learning workflow per Lookman et al. 2019 Nat Rev Mater; GPR uncertainty sampling reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Cu Σ5 GB energy γ ≈ 0.6 J/m² (Tschopp & McDowell 2007 PRB)
+- EAM Cu (Mishin 2001 PRB)
+hpc_resource_expected:
+  core_hour_budget: 4608.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: Cu Σ5 GB perfect/defect/relax 3-stage
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: LAMMPS 2023.08+ with OpenMPI + USER-* packages (REAXFF / NEB / DREIDING)
+expected_partition_type:
+- cpu_general
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- LAMMPS >= 2023.08 (with USER-* packages)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_general or cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

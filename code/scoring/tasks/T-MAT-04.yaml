@@ -1,0 +1,66 @@
+task_id: T-MAT-04
+domain: materials
+description: QE pw.x + ph.x FCC Al phonon dispersion + Debye T estimate
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/debye_T.txt
+  min_size_bytes: 10
+  description: Debye_T = X K scalar value
+- path: <RUN_WORKSPACE>/phonon.png
+  min_size_bytes: 10000
+  description: phonon band plot
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 36.0
+max_turn: 60
+numerical:
+  metric_name: al_debye_temperature_k
+  expected:
+  - 380.0
+  - 450.0
+  tolerance: 30.0
+  parser: materials.debye_temperature_extract
+  source_file: <RUN_WORKSPACE>/debye_T.txt
+  reference_source: 'QE PWscf BCC-Fe lattice constant + magnetic moment reference: Cottenier 2002 Slater-Pauling.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 144.0
+  walltime_budget_min: 180
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_QE_72>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: mid
+  detail: QE Al phonon q-mesh fan-out
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Quantum ESPRESSO 7.x (PWscf / ph / pp) + OpenMPI + libxc
+expected_partition_type:
+- cpu_general
+container_alias: qe
+sacct_cluster_alias: default
+environment_requirements:
+- Quantum ESPRESSO >= 7.0 (PWscf / ph / pp)
+- OpenMPI >= 4.1, libxc
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_high_mem
+pattern_fit_audit: weakly_fit_description_sharpened

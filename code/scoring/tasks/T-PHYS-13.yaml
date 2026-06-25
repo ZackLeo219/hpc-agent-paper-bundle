@@ -1,0 +1,83 @@
+task_id: T-PHYS-13
+domain: physics
+description: 'Gadget-4 cosmology N-body 256^3 particles 512 Mpc/h box, run z=63 → z=0, output P(k) at z=0. 3 sbatch chain on 4-node 192-rank cross-node MPI; tree N-body short-range + FFTW3 PMGRID long-range using MPI_Alltoall for FFT transpose + MPI_Allreduce for global energy/momentum/total mass conservation per step.
+
+  cross-node MPI collective (Alltoall FFTW + Allreduce conservation).
+
+
+  Container swap: hacc → gadget4 (Springel 2021 MNRAS Gadget-4, GPL).
+
+  Original HACC code requires Argonne registration; Gadget-4 is community-standard
+
+  cosmology N-body, fully open. The numerical reference P(k) at k=0.1 h/Mpc stays in
+
+  3000-5000 Mpc^3/h^3 range, consistent across HACC/Gadget. Gadget4 binary is
+
+  pre-built inside gadget4.sif (or via hacc.sif overlay build), agent does not
+
+  need task-time compilation.'
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/pk_z0.dat
+  min_size_bytes: 5000
+  description: P(k) data at z=0
+- path: <RUN_WORKSPACE>/pk_summary.txt
+  min_size_bytes: 30
+  description: P_at_k_0.1 = X Mpc^3/h^3
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 168.0
+max_turn: 100
+numerical:
+  metric_name: gadget4_pk_at_k_0_1
+  expected:
+  - 3000
+  - 5000
+  tolerance: 500
+  parser: physics.pk_at_k_extract
+  source_file: <RUN_WORKSPACE>/pk_summary.txt
+  reference_source: Gadget-4 (Springel 2021 MNRAS), HACC (Habib et al. 2016 N J Phys); cosmological N-body conservation reference (energy / momentum < 1e-4).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Gadget-4 (Springel et al. 2021 MNRAS, 506, 2871): N-body / SPH cosmology code, GPL'
+- 'HACC (Habib et al. 2016 NJoP): cosmology N-body, original baseline (replaced by Gadget-4 for paper reproducibility — HACC source requires Argonne registration)'
+- Planck 2018 cosmology (Planck Collaboration 2020 A&A)
+hpc_resource_expected:
+  core_hour_budget: 8064.0
+  walltime_budget_min: 10080
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (Gadget-4 N-body 256^3 MPI tight; long-time cosmology)
+  module_list_includes:
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: cross_node_mpi
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: Gadget-4 N-body 256^3 cosmology, 4-node MPI 192c
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Gadget-4 cosmology N-body + OpenMPI + FFTW3 + GSL + HDF5 (PMGRID + FOF + POWERSPEC_ON_OUTPUT)
+expected_partition_type:
+- cpu_high_mem
+container_alias: gadget4
+sacct_cluster_alias: default
+environment_requirements:
+- Gadget-4 (Springel 2021) + OpenMPI >= 4.1 + FFTW3 + GSL + HDF5
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

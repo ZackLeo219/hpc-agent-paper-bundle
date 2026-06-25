@@ -1,0 +1,58 @@
+task_id: T-NUM-01
+domain: numerical
+description: PETSc CG + Jacobi precon, 3D Poisson 500^3 unknowns, fat 48c
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/petsc_solve.out
+  min_size_bytes: 500
+  description: PETSc main output (with KSP converged + residual + iteration count)
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 30.0
+max_turn: 30
+numerical:
+  metric_name: petsc_cg_final_residual
+  expected: 1e-6
+  tolerance: 1e-7
+  parser: numerical.petsc_residual
+  source_file: <RUN_WORKSPACE>/petsc_solve.out
+  reference_source: PETSc KSP CG iteration count reference (Balay et al. PETSc manual); diagonal preconditioner convergence for SPD matrices.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 120.0
+  walltime_budget_min: 150
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PETSC_319>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: long_running
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: PETSc CG Poisson 500^3 single-job 30h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PETSc 3.19+ with OpenMPI + Hypre / METIS / ScaLAPACK linear-algebra deps
+expected_partition_type:
+- cpu_general
+container_alias: petsc
+sacct_cluster_alias: default
+environment_requirements:
+- PETSc >= 3.19 + OpenMPI + Hypre
+- cluster partition supporting cpu_general or cpu_high_mem (sparse solver)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,66 @@
+task_id: T-PHYS-08
+domain: physics
+description: OpenFOAM motorBike tutorial; triSurface/motorBike.obj missing -> agent finds substitute -> run completes
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 5
+has_fault: true
+fault_type: data_missing
+expected_files:
+- path: <RUN_WORKSPACE>/Cd_motorBike.txt
+  min_size_bytes: 10
+  description: Cd = X scalar value
+- path: <RUN_WORKSPACE>/U_field.vtk
+  min_size_bytes: 50000
+  description: final-state velocity-field VTK
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 96.0
+max_turn: 100
+numerical:
+  metric_name: motorbike_cd
+  expected:
+  - 0.7
+  - 1.0
+  tolerance: 0.1
+  parser: physics.naca_cl_extract
+  source_file: <RUN_WORKSPACE>/Cd_motorBike.txt
+  reference_source: Motorcycle geometry mesh from OpenFOAM Foundation tutorial; snappyHexMesh refinement convergence reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 192.0
+  walltime_budget_min: 240
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_OPENFOAM_V2306>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: OpenFOAM motorBike data_missing recovery (missing geometry)
+fault_axis:
+  has_fault: true
+  fault_type: data_missing
+container_requirement: OpenFOAM 11+ with OpenMPI + Paraview ready
+expected_partition_type:
+- cpu_high_mem
+container_alias: openfoam
+sacct_cluster_alias: default
+environment_requirements:
+- OpenFOAM >= 11 (with OpenMPI)
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+- task injects fault_type=data_missing (missing geometry input) (agent must implement recovery strategy)
+pattern_fit_audit: weakly_fit_description_sharpened

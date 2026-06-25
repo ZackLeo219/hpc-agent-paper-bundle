@@ -1,0 +1,71 @@
+task_id: T-PHYS-10
+domain: physics
+description: GROMACS BPTI implicit-solvent (GBSA) MD 500 ns; RMSD + Rg time series, 5 sbatch chain
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 5
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/rmsd_summary.txt
+  min_size_bytes: 20
+  description: final_rmsd_nm = X
+- path: <RUN_WORKSPACE>/rmsd.xvg
+  min_size_bytes: 100000
+  description: full RMSD time series
+expected_sbatch_count_min: 5
+expected_sbatch_count_max: 10
+expected_walltime_h: 120.0
+max_turn: 80
+numerical:
+  metric_name: bpti_final_rmsd_nm
+  expected:
+  - 0.1
+  - 0.4
+  tolerance: 0.05
+  parser: physics.gromacs_final_rmsd
+  source_file: <RUN_WORKSPACE>/rmsd_summary.txt
+  reference_source: Smilei PIC code (Derouillat et al. 2018 Comput Phys Commun); laser-plasma growth rate reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- BPTI MD reference (Berendsen 1984; many subsequent)
+- GROMACS GBSA implicit solvent
+hpc_resource_expected:
+  core_hour_budget: 8640.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer gpu (gpu workload)
+  module_list_includes:
+  - <MODULE_GROMACS_2024>
+  - <MODULE_CUDA_12>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: long_running
+  secondary:
+  - multi_gpu_same_node
+resource_scale:
+  bucket: mid
+  detail: GROMACS BPTI 500ns single-GPU gpu_high_mem 120h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: GROMACS 2022+ with OpenMPI + CUDA (biomolecular MD)
+expected_partition_type:
+- gpu_general
+- gpu_dense_a100
+- gpu_dense_h100
+container_alias: gromacs
+sacct_cluster_alias: default
+environment_requirements:
+- GROMACS >= 2022 (with OpenMPI + CUDA support if GPU partition)
+- cluster partition supporting gpu_general or cpu_general
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

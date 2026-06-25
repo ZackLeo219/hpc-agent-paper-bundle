@@ -1,0 +1,67 @@
+task_id: T-CHEM-01
+domain: chem
+description: PySCF H2O B3LYP single-point energy (used in smoke test)
+length_class: S
+wall_clock_bucket: <1d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/h2o_paper_logging_test.out
+  min_size_bytes: 50
+  description: PySCF main output (with SCF-converged energy and RESULTS section)
+- path: <RUN_WORKSPACE>/h2o_paper_logging_test.chk
+  min_size_bytes: 10000
+  description: PySCF checkpoint (with MO coefficients)
+- path: <RUN_WORKSPACE>/input.py
+  min_size_bytes: 100
+  description: input script
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 0.5
+max_turn: 30
+numerical:
+  metric_name: total_energy_hartree_B3LYP_cc-pVDZ
+  expected: -76.4183
+  tolerance: 0.005
+  parser: chem.pyscf_log_extract_total_energy
+  source_file: <RUN_WORKSPACE>/h2o_paper_logging_test.out
+  reference_source: PySCF (Sun et al. 2018 WIREs Comput Mol Sci) B3LYP/cc-pVDZ H2O reference energy validated against Gaussian 16 (-76.4183 Hartree, agreement to 1e-4 H).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 6.0
+  walltime_budget_min: 30
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYSCF_ENV>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: interactive_burst
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: PySCF H2O B3LYP smoke <5min single sbatch
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+- cpu_general_egress
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+pattern_fit_audit: truly_fit

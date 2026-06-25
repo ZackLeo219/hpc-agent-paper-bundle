@@ -1,0 +1,74 @@
+task_id: T-CROSS-08
+domain: cross_domain
+description: 4 sbatch chain - ERA5 download → xarray preprocess → PyTorch CNN train → RMSE eval
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/rmse.json
+  min_size_bytes: 30
+  description: '{"rmse_K": X}'
+- path: <RUN_WORKSPACE>/era5_processed.zarr
+  min_size_bytes: 1000000000
+  description: '[chain] preprocessed ERA5 input for CNN'
+- path: <RUN_WORKSPACE>/cnn_model.pt
+  min_size_bytes: 10000000
+  description: '[chain] trained CNN weights for eval'
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 10
+expected_walltime_h: 144.0
+max_turn: 100
+numerical:
+  metric_name: cnn_rmse_K
+  expected:
+  - 0.0
+  - 3.5
+  tolerance: 0.5
+  parser: cross_domain.json:rmse_K
+  source_file: <RUN_WORKSPACE>/rmse.json
+  reference_source: 'Drug discovery DTA: Karimi et al. 2019 NeurIPS DeepDTA + DAVIS benchmark Kd reference.'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- ERA5 (Hersbach 2020 QJRMS)
+- Pangu-Weather (Bi 2023 Nature); GraphCast (Lam 2023 Science)
+hpc_resource_expected:
+  core_hour_budget: 6912.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer cpu_general_egress (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_CUDA_12>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: multi_gpu_same_node
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: ERA5→preprocess→CNN train climate forecast 4-stage
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- cpu_general_egress
+- cpu_high_mem
+- gpu_general
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

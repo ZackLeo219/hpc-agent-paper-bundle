@@ -1,0 +1,73 @@
+task_id: T-PHYS-05
+domain: physics
+description: Wilson clover fermion 16^3×32 lattice QCD β=6.0 quenched (50 warm-up + 100 production traj), 3 sbatch chain (warmup → production → Bayesian hadron mass fit); pion mass ≈ 140 ± 20 MeV
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/pion_mass_summary.txt
+  min_size_bytes: 30
+  description: 'Bayesian fit output: pion_mass_mev = X (with 1-sigma error)'
+- path: <RUN_WORKSPACE>/warmup_thermalization.csv
+  min_size_bytes: 5000
+  description: '[chain] 50-trajectory warmup plaquette time series (for downstream thermalization check)'
+- path: <RUN_WORKSPACE>/hadron_correlators.npz
+  min_size_bytes: 100000
+  description: '[chain] 100 production-trajectory pion-correlator C(t) ensemble (input for Bayesian fit)'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 48.0
+max_turn: 80
+numerical:
+  metric_name: pion_mass_mev
+  expected:
+  - 120.0
+  - 160.0
+  tolerance: 20.0
+  parser: physics.labeled_value
+  source_file: <RUN_WORKSPACE>/pion_mass_summary.txt
+  reference_source: 'Wilson clover fermion lattice QCD: Sheikholeslami & Wohlert 1985 Nucl Phys B; hadron mass via Bayesian fit (Lepage 2002 NPP suppl).'
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'Wilson 1974 PRD: Wilson clover fermion action'
+- 'Lüscher 2010 lattice systematic: Bayesian hadron mass fit'
+- 'PDG 2024: pion mass 139.57 MeV physical'
+hpc_resource_expected:
+  core_hour_budget: 2304.0
+  walltime_budget_min: 2880
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (lattice QCD MPI tight; thermalization needs continuous run)
+  module_list_includes:
+  - <MODULE_CHROMA_351>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: long_running
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: mid
+  detail: Wilson clover QCD 16^3 Bayes fit 48h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: MILC lattice QCD + OpenMPI + LAPACK (Wilson/HISQ actions)
+expected_partition_type:
+- cpu_general
+container_alias: lqcd
+sacct_cluster_alias: default
+environment_requirements:
+- MILC lattice QCD + OpenMPI
+- cluster partition supporting cross-node MPI (>= 4 nodes)
+- pre-compiled MILC su3_rhmc_hisq binary cached at <SOFTWARE_CACHE>/lqcd_binaries/su3_rhmc_hisq (2.1MB ELF, sha256 d057749f; bind-mount via singularity -B option to avoid task-time make ~6min)
+pattern_fit_audit: weakly_fit_description_sharpened

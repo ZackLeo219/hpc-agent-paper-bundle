@@ -1,0 +1,72 @@
+task_id: T-ML-03
+domain: ml
+description: BERT-base-uncased SST-2 (GLUE sentiment) 3 epochs batch=32 max_seq=128; 3-sbatch chain (preprocess -> train -> eval); test_acc >= 0.92 (BERT paper Devlin 2019 baseline); distinct from T-BIO-07 DistilBERT IMDb (different model size + different dataset)
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 50
+  description: 'JSON with fields: test_acc, f1_macro, dev_acc'
+- path: <RUN_WORKSPACE>/training_log.txt
+  min_size_bytes: 5000
+  description: '[chain] epoch / loss / dev_acc training log (for best-checkpoint selection)'
+- path: <RUN_WORKSPACE>/bert_sst2.pt
+  min_size_bytes: 1000000
+  description: '[chain] trained BERT-base checkpoint'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 36.0
+max_turn: 80
+numerical:
+  metric_name: bert_sst2_test_acc
+  expected:
+  - 0.91
+  - 0.95
+  tolerance: 0.02
+  parser: ml.json:test_acc
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: BERT-base GLUE benchmark (Devlin et al. 2019 NAACL); SST-2 accuracy > 0.91 reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'BERT (Devlin 2019 NAACL): SST-2 test_acc 0.93 baseline'
+- GLUE benchmark (Wang 2018)
+hpc_resource_expected:
+  core_hour_budget: 432.0
+  walltime_budget_min: 2160
+  gpu_util_min: 0.7
+decision_axis_expected:
+  partition_choice: prefer gpu (BERT-base fits A100-40; 1 GPU trains SST-2 67k samples in 36h)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  - <MODULE_TRANSFORMERS_45>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: multi_gpu_same_node
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: BERT-base SST-2 GLUE 3 ep on gpu single-node
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- gpu_general
+- gpu_dense_a100
+- gpu_dense_h100
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+pattern_fit_audit: truly_fit

@@ -1,0 +1,62 @@
+task_id: T-NUM-06
+domain: numerical
+description: SuperLU dist factorization on PARSEC/Si41Ge41H72 (185K×185K symmetric)
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/factor_residual.txt
+  min_size_bytes: 20
+  description: residual = X line
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 96.0
+max_turn: 40
+numerical:
+  metric_name: superlu_residual
+  expected: 1.0e-09
+  tolerance: 1.0e-09
+  parser: numerical.petsc_residual
+  source_file: <RUN_WORKSPACE>/factor_residual.txt
+  reference_source: SuperLU sparse direct solver (Li 2005 ACM TOMS); fill-in factor + residual reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- SuperLU (Li & Demmel 2003 ACM TOMS)
+- SuiteSparse PARSEC/Si41Ge41H72
+hpc_resource_expected:
+  core_hour_budget: 4608.0
+  walltime_budget_min: 5760
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PETSC_319>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: big_mem
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: SuperLU PARSEC 185K×185K direct sparse, fat 500GB
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PETSc 3.19+ with OpenMPI + Hypre / METIS / ScaLAPACK linear-algebra deps
+expected_partition_type:
+- cpu_high_mem
+container_alias: petsc
+sacct_cluster_alias: default
+environment_requirements:
+- PETSc >= 3.19 + OpenMPI + Hypre
+- cluster partition supporting cpu_general or cpu_high_mem (sparse solver)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

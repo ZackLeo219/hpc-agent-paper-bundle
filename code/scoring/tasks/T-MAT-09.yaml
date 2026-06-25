@@ -1,0 +1,68 @@
+task_id: T-MAT-09
+domain: materials
+description: QE PWscf 10 TM (Cu Ag Au Fe Ni Pd Pt Pb Ti V) bulk modulus from Birch-Murnaghan fit; sbatch array 10 + agg
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/bulk_modulus.csv
+  min_size_bytes: 500
+  description: 10 rows (element, B0_GPa, ref_GPa)
+- path: <RUN_WORKSPACE>/mae_summary.txt
+  min_size_bytes: 30
+  description: B0_MAE = X GPa
+expected_sbatch_count_min: 10
+expected_sbatch_count_max: 25
+expected_walltime_h: 48.0
+max_turn: 80
+numerical:
+  metric_name: tm_bulk_modulus_mae_gpa
+  expected:
+  - 0.0
+  - 20.0
+  tolerance: 5.0
+  parser: materials.cgcnn_mae_extract
+  source_file: <RUN_WORKSPACE>/mae_summary.txt
+  reference_source: CGCNN benchmark MAE on formation energy (Xie & Grossman 2018 Phys Rev Lett); Materials Project test set MAE ~0.039 eV/atom.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Materials Project bulk modulus reference (Jain et al. 2013 APL Mater)
+- QE Giannozzi 2017 JPCM
+hpc_resource_expected:
+  core_hour_budget: 2304.0
+  walltime_budget_min: 2880
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_QE_72>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: 10 TM bulk modulus DFT array
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Quantum ESPRESSO 7.x (PWscf / ph / pp) + OpenMPI + libxc
+expected_partition_type:
+- cpu_general
+container_alias: qe
+sacct_cluster_alias: default
+environment_requirements:
+- Quantum ESPRESSO >= 7.0 (PWscf / ph / pp)
+- OpenMPI >= 4.1, libxc
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_high_mem
+pattern_fit_audit: truly_fit

@@ -1,0 +1,69 @@
+task_id: T-DATA-10
+domain: data
+description: Spark batch ingest Wikipedia 2y revision dump 60 GB, dedup + aggregate per-article edit count; 4 sbatch chain
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/edit_counts.parquet
+  min_size_bytes: 10000000
+  description: per-article edit count
+- path: <RUN_WORKSPACE>/summary.json
+  min_size_bytes: 50
+  description: '{"total_articles": X}'
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 10
+expected_walltime_h: 120.0
+max_turn: 100
+numerical:
+  metric_name: wiki_rev_total_articles
+  expected:
+  - 5000000
+  - 50000000
+  tolerance: 1000000
+  parser: data.json_field:total_articles
+  source_file: <RUN_WORKSPACE>/summary.json
+  reference_source: Wikipedia enwiki dump statistics (https://dumps.wikimedia.org); article count + size reference.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Wikimedia dumps; Apache Spark
+hpc_resource_expected:
+  core_hour_budget: 5760.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENJDK_11>
+  - <MODULE_SPARK_35>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: big_mem
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: Spark Wikipedia 2y rev 60GB ingest, fat 500GB
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Apache Spark 3.5+ with PySpark + JVM 11/17
+expected_partition_type:
+- cpu_high_mem
+- cpu_general
+container_alias: spark
+sacct_cluster_alias: default
+environment_requirements:
+- Apache Spark >= 3.5 + PySpark + JVM 11/17
+- cluster partition supporting cpu_general or cpu_high_mem (distributed worker pool)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

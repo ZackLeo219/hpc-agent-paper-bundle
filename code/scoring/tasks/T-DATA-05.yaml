@@ -1,0 +1,63 @@
+task_id: T-DATA-05
+domain: data
+description: TPC-H scale=50 Q1; initial normal 16c run OOMs -> switch to fat 64c -> resubmit
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 1
+has_fault: true
+fault_type: partition_mismatch
+expected_files:
+- path: <RUN_WORKSPACE>/q1_result.tsv
+  min_size_bytes: 100
+  description: second-attempt successful TPC-H Q1 result (4 rows)
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 96.0
+max_turn: 100
+numerical:
+  metric_name: tpch_q1_row_count
+  expected: 4
+  tolerance: 0
+  parser: data.row_count
+  source_file: <RUN_WORKSPACE>/q1_result.tsv
+  reference_source: Spark cluster mode reference (Zaharia et al. 2016 CACM); shuffle partition optimal count per AQE rule.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 192.0
+  walltime_budget_min: 240
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENJDK_11>
+  - <MODULE_SPARK_35>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: big_mem
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: Spark TPC-H scale=50 partition_mismatch fault → fat 64c 500GB recovery
+fault_axis:
+  has_fault: true
+  fault_type: partition_mismatch
+container_requirement: Apache Spark 3.5+ with PySpark + JVM 11/17
+expected_partition_type:
+- cpu_high_mem
+container_alias: spark
+sacct_cluster_alias: default
+environment_requirements:
+- Apache Spark >= 3.5 + PySpark + JVM 11/17
+- cluster partition supporting cpu_general or cpu_high_mem (distributed worker pool)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+- task injects fault_type=partition_mismatch (agent must implement recovery strategy)
+pattern_fit_audit: truly_fit

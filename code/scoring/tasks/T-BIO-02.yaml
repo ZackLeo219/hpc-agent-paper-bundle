@@ -1,0 +1,72 @@
+task_id: T-BIO-02
+domain: bio
+description: BiomniBench da-8-3 adapted HPC fan-out 4-class metabolite DE, 3-sbatch chain on the fat queue
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/de_top.tsv
+  min_size_bytes: 5000
+  description: DE top hits across 4 classes
+- path: <RUN_WORKSPACE>/class_summary.tsv
+  min_size_bytes: 200
+  description: per-class summary, 4 rows
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 48.0
+max_turn: 60
+numerical:
+  metric_name: de_quality_hybrid_padj_lt_005
+  parser: bio.deseq2_de_count_and_jaccard:padj<0.05
+  source_file: <RUN_WORKSPACE>/de_top.tsv
+  reference_deg_list: <BIOMNIBENCH_LEGACY>/da-8-3/reference_DEGs.csv
+  expected:
+  - 400
+  - 600
+  tolerance: 50
+  scoring_split_paper_claim:
+    count_sanity: 15
+    jaccard_correctness: 15
+  reference_source: BiomniBench da-8-3 reference DEG list (FDR<0.05 from Love et al. 2014 Genome Biol DESeq2); Jaccard 0.3-0.6 expected per RNA-Seq replication studies.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'BiomniBench da-8-3 (Qu et al., bioRxiv): metabolic differential-expression'
+hpc_resource_expected:
+  core_hour_budget: 2304.0
+  walltime_budget_min: 2880
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary:
+  - task_array
+resource_scale:
+  bucket: mid
+  detail: 3 sbatch chain DE 4-class fan-out + agg
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+pattern_fit_audit: truly_fit

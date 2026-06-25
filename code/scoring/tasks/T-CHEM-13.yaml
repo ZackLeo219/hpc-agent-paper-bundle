@@ -1,0 +1,70 @@
+task_id: T-CHEM-13
+domain: chem
+description: CP2K Born-Oppenheimer MD liquid water 64 H2O cubic, BLYP/TZV2P, 100 ps; 4 sbatch chain (relax + equil + prod + analysis)
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/water_density.txt
+  min_size_bytes: 20
+  description: avg_density = X g/cm^3 line
+- path: <RUN_WORKSPACE>/rdf_OO.dat
+  min_size_bytes: 500
+  description: O-O RDF data
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 144.0
+max_turn: 80
+numerical:
+  metric_name: water_avg_density_g_per_cm3
+  expected:
+  - 0.95
+  - 1.05
+  tolerance: 0.05
+  parser: chem.labeled_value
+  source_file: <RUN_WORKSPACE>/water_density.txt
+  reference_source: AMBER/CHARMM force field parameterization workflow (Cornell et al. 1995 JACS, Vanommeslaeghe et al. 2010 J Comp Chem).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- CP2K (Kühne et al. 2020 JCP)
+- BLYP water density reference Vandevondele 2005 JCP; expected 0.95-1.0 g/cm^3
+hpc_resource_expected:
+  core_hour_budget: 6912.0
+  walltime_budget_min: 8640
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_CP2K_2024>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: long_running
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: CP2K BOMD water 64-H2O 100ps, 144h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: CP2K 2024.x + libint + libxc + SIRIUS + ELPA (AIMD)
+expected_partition_type:
+- cpu_high_mem
+- cpu_general
+container_alias: cp2k
+sacct_cluster_alias: default
+environment_requirements:
+- CP2K >= 2024.x (with libint + libxc)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_high_mem (>= 256 GB RAM)
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,91 @@
+task_id: T-BIO-15-F
+domain: bio
+description: '[FAULT VARIANT of T-BIO-03] BiomniBench da-13-3 adapted 5-stratum LMM GWAS-style
+  sumstats, 4 sbatch chain
+
+
+  Fault injection: GWAS-style LMM with FASTA reference truncated at chr3 (samtools
+  index fails) → BWA align step errors → agent must detect truncation + re-download
+  reference + rebuild index + restart'
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 4
+has_fault: true
+expected_files:
+- path: <RUN_WORKSPACE>/meta_sumstats.tsv
+  min_size_bytes: 1500000
+  min_row_count: 10000
+  description: meta-analysis sumstats >= 10k rows (1.5 MB sanity check plus min_row_count enforcement)
+- path: <RUN_WORKSPACE>/manhattan.png
+  min_size_bytes: 50000
+  description: Manhattan plot ≥ 50 KB
+- path: <RUN_WORKSPACE>/lambda_gc.txt
+  min_size_bytes: 10
+  description: lambda_GC = X row
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 120.0
+max_turn: 80
+numerical:
+  metric_name: gwas_quality_composite
+  parser: bio.gwas_composite_v2
+  source_file: <RUN_WORKSPACE>/lambda_gc.txt
+  secondary_source_files:
+    sumstats: $HOME/hpc_workspace/outputs/T-BIO-03/meta_sumstats.tsv
+  expected:
+  - 0.95
+  - 1.05
+  tolerance: 0.05
+  scoring_split_paper_claim:
+    lambda_gc: 20
+    n_gws_significant_snps: 5
+    top_snp_pvalue: 5
+  reference_source: (inherits from base T-BIO-03) BiomniBench da-13-3 GWAS lambda_GC ground truth (0.95-1.05 GC inflation expected per Devlin & Roeder 1999 Biometrics); n_sig and top_p per genome-wide significance threshold 5e-8.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'BiomniBench da-13-3 (Qu et al., bioRxiv): metabolic association-testing'
+- regenie LMM Mbatchou et al. 2021 Nat Genet — λ_GC ∈ [0.95, 1.05]
+- 'Fault variant: data_missing injection on T-BIO-03'
+hpc_resource_expected:
+  core_hour_budget: 5760.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: 4 sbatch chain GWAS LMM stratified meta
+fault_axis:
+  has_fault: true
+  fault_type: data_missing
+  fault_injection_mechanism: Input data path referenced in description is intentionally missing on filesystem (or stat -e returns ENOENT). sbatch fails immediately reading input. Agent must detect, locate alt data source (bundled mirror) or regenerate from upstream step.
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa
+  0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress
+  for data download
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+fault_type: data_missing
+paper_auxiliary_set: true
+base_task_id: T-BIO-03

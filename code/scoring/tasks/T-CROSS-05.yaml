@@ -1,0 +1,75 @@
+task_id: T-CROSS-05
+domain: cross_domain
+description: 3 sbatch chain - GATK HaplotypeCaller 1 sample 30X BAM → VEP annotate → sklearn RF pathogenicity AUC
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/auc.json
+  min_size_bytes: 30
+  description: '{"auc": X}'
+- path: <RUN_WORKSPACE>/variants.vcf.gz
+  min_size_bytes: 100000
+  description: '[chain] GATK call output, downstream input for VEP'
+- path: <RUN_WORKSPACE>/vep.tsv
+  min_size_bytes: 500000
+  description: '[chain] VEP annotation feature for ML input'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 120.0
+max_turn: 100
+numerical:
+  metric_name: clinvar_pathogenicity_auc
+  expected:
+  - 0.7
+  - 1.0
+  tolerance: 0.05
+  parser: cross_domain.json:auc
+  source_file: <RUN_WORKSPACE>/auc.json
+  reference_source: GWAS → MD → DFT chain (1KGP + GROMACS + QE); per-stage convergence ground truth from upstream benchmarks.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- GATK; VEP; ClinVar; sklearn RF
+- cross-domain bio → ML pipeline
+hpc_resource_expected:
+  core_hour_budget: 5760.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer fat (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: large
+  detail: GATK→VEP→sklearn RF, gpu+fat mixed 3-stage
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_high_mem
+- gpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: recategorized
+pattern_fit_audit_previous_pattern: multi_gpu_same_node
+pattern_fit_audit_reason: 3-stage chain (GATK -> VEP -> sklearn RF), sklearn RF uses 1 GPU so no multi-GPU needed

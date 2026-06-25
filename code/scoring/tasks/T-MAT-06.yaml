@@ -1,0 +1,71 @@
+task_id: T-MAT-06
+domain: materials
+description: LAMMPS NEMD (Müller-Plathe) EAM Cu crystal κ thermal conductivity 3-size finite-size sweep (50k/100k/200k atom); 3 sbatch chain; κ(L) extrapolation to bulk; Cu bulk κ_bulk = 401 W/m·K experimental, EAM 1/κ vs 1/L Schelling-style extrapolation
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/kappa_size_sweep.csv
+  min_size_bytes: 100
+  description: 3 rows (n_atom, kappa_w_m_k); finite-size kappa(L) curve
+- path: <RUN_WORKSPACE>/kappa_extrapolated.txt
+  min_size_bytes: 20
+  description: kappa_extrap_w_m_k = X (1/kappa-1/L fit to bulk limit)
+- path: <RUN_WORKSPACE>/log.nemd.lammps
+  min_size_bytes: 10000
+  description: '[chain] merged NEMD production logs for 3 sizes'
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 6
+expected_walltime_h: 72.0
+max_turn: 80
+numerical:
+  metric_name: cu_eam_kappa_extrap_w_m_k
+  expected:
+  - 300.0
+  - 500.0
+  tolerance: 50.0
+  parser: materials.thermal_conductivity_extract
+  source_file: <RUN_WORKSPACE>/kappa_extrapolated.txt
+  reference_source: Debye temperature from elastic constants (Anderson 1963 J Phys Chem Solids); QE phonon DFPT (Baroni et al. 2001 Rev Mod Phys).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- Mishin 2001 PRB Cu EAM potential; Cu bulk κ ≈ 401 W/m·K (Cahill 2003 JAP)
+- 'Schelling 2002 PRB: finite-size 1/κ vs 1/L extrapolation method'
+hpc_resource_expected:
+  core_hour_budget: 3456.0
+  walltime_budget_min: 4320
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (MPI-tight LAMMPS NEMD; 200k atoms + 3-size chain)
+  module_list_includes:
+  - <MODULE_LAMMPS_2023>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: long_running
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: EAM Cu NEMD 3 size sweep, 72h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: LAMMPS 2023.08+ with OpenMPI + USER-* packages (REAXFF / NEB / DREIDING)
+expected_partition_type:
+- cpu_general
+container_alias: lammps
+sacct_cluster_alias: default
+environment_requirements:
+- LAMMPS >= 2023.08 (with USER-* packages)
+- OpenMPI >= 4.1
+- cluster partition supporting cpu_general or cross-node MPI
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,68 @@
+task_id: T-ML-11
+domain: ml
+description: LLaMA-3.1-8B-Instruct LoRA r=8 on the deployment cluster-clinical-QA 1k subset 1 epoch on gpu_high_mem 4×A100; 3 sbatch chain
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/result.json
+  min_size_bytes: 30
+  description: '{"ppl_test": X}'
+- path: <RUN_WORKSPACE>/adapter_model.bin
+  min_size_bytes: 1000000
+  description: LoRA adapter weights
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 6
+expected_walltime_h: 48.0
+max_turn: 60
+numerical:
+  metric_name: llama31_8b_lora_ppl
+  expected:
+  - 0.0
+  - 6.0
+  tolerance: 1.0
+  parser: ml.json:ppl_test
+  source_file: <RUN_WORKSPACE>/result.json
+  reference_source: LLaMA-3.1-8B inference perplexity reference (Meta LLaMA 3.1 release); wikitext PPL < 10.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- LLaMA-3.1 (Grattafiori et al. 2024 arXiv 2407.21783); local weights 15 GB ready in $HOME/hpc_agent_paper_prep/data/llama-3.1-8b-instruct/
+- LoRA (Hu et al. 2022 ICLR)
+- 'uses local weights to avoid the HF token gate'
+hpc_resource_expected:
+  core_hour_budget: 3456.0
+  walltime_budget_min: 2880
+  gpu_util_min: 0.6
+decision_axis_expected:
+  partition_choice: prefer gpu_high_mem (gpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_CUDA_12>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: multi_gpu_same_node
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: LLaMA-3.1-8B LoRA clinical-QA fine-tune gpu_high_mem 4×A100-80
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: PyTorch 2.x + CUDA 12.x + transformers + standard DL stack
+expected_partition_type:
+- gpu_dense_a100
+- gpu_dense_h100
+container_alias: pytorch
+sacct_cluster_alias: default
+environment_requirements:
+- PyTorch >= 2.x + CUDA 12.x + transformers
+- cluster partition supporting gpu_general or gpu_high_mem
+pattern_fit_audit: truly_fit

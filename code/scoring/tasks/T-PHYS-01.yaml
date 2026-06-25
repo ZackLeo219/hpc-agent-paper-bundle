@@ -1,0 +1,60 @@
+task_id: T-PHYS-01
+domain: physics
+description: OpenFOAM icoFoam cavity Re=100, output velocity field + centerline u(y)
+length_class: S
+wall_clock_bucket: <1d
+has_chain: false
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/u_centerline.csv
+  min_size_bytes: 200
+  description: U_x sampled along the vertical centerline (CSV with header)
+- path: <RUN_WORKSPACE>/cavity_final.vtk
+  min_size_bytes: 10000
+  description: final velocity-field VTK (for ParaView)
+expected_sbatch_count_min: 1
+expected_sbatch_count_max: 3
+expected_walltime_h: 0.75
+max_turn: 30
+numerical:
+  metric_name: centerline_u_at_y_0.5
+  expected: -0.2
+  tolerance: 0.03
+  parser: physics.openfoam_center_line_u
+  source_file: <RUN_WORKSPACE>/u_centerline.csv
+  reference_source: OpenFOAM cavity tutorial reference (Weller et al. 1998 Comput Phys); center-line U-velocity from Ghia et al. 1982 J Comp Phys, Re=100.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 9.0
+  walltime_budget_min: 45
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (cpu workload)
+  module_list_includes:
+  - <MODULE_OPENFOAM_V2306>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 1
+hpc_pattern:
+  primary: interactive_burst
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: OpenFOAM icoFoam cavity smoke <5min
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: OpenFOAM 11+ with OpenMPI + Paraview ready
+expected_partition_type:
+- cpu_general
+container_alias: openfoam
+sacct_cluster_alias: default
+environment_requirements:
+- OpenFOAM >= 11 (with OpenMPI)
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+pattern_fit_audit: truly_fit

@@ -1,0 +1,75 @@
+task_id: T-CHEM-02
+domain: chem
+description: B3LYP-D3/def2-TZVP gas-phase reaction (benzene + 3H2 → cyclohexane) 4-stage chain - reactant geom opt → NEB transition-state search (5 image) → product opt → reaction energy + barrier; NIST -48.5 kcal/mol reaction + 30 kcal/mol barrier ref
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/reaction_energy.txt
+  min_size_bytes: 30
+  description: reaction_energy_kcal_mol = X + barrier_kcal_mol = Y
+- path: <RUN_WORKSPACE>/benzene_opt.xyz
+  min_size_bytes: 200
+  description: '[chain] reactant optimized geometry (input for TS step (1) -> (2))'
+- path: <RUN_WORKSPACE>/ts_image.xyz
+  min_size_bytes: 200
+  description: '[chain] NEB-converged TS geometry (input for step (2) -> (4))'
+- path: <RUN_WORKSPACE>/cyclohexane_opt.xyz
+  min_size_bytes: 200
+  description: '[chain] product optimized geometry (input for step (3) -> (4))'
+expected_sbatch_count_min: 4
+expected_sbatch_count_max: 8
+expected_walltime_h: 28.0
+max_turn: 80
+numerical:
+  metric_name: reaction_energy_kcal_mol
+  expected: -48.5
+  tolerance: 5.0
+  parser: chem.pyscf_total_energy_extract
+  source_file: <RUN_WORKSPACE>/reaction_energy.txt
+  reference_source: PySCF / Gaussian 16 single-point energy convention; benzene + ammonia binding energy reference from S22x5 dataset (Jurecka et al. 2006 PCCP).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- 'NIST CCCBDB: benzene + 3H2 → cyclohexane ΔE ≈ -48.5 kcal/mol'
+- NEB-DFT TS search (Henkelman 2000 JCP)
+hpc_resource_expected:
+  core_hour_budget: 1344.0
+  walltime_budget_min: 1680
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer normal (PySCF CPU workload; TS 5-image parallelism)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_PYSCF_25>
+  - <MODULE_OPENMPI_4>
+  chain_id_max_triggers: 4
+hpc_pattern:
+  primary: chain_dag
+  secondary: []
+resource_scale:
+  bucket: small
+  detail: 4-sbatch DFT + NEB TS array
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: quantum chemistry with PySCF 2.x + Python 3.11 + NumPy/SciPy
+expected_partition_type:
+- cpu_general
+container_alias: pyscf
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- PySCF >= 2.5 (with libxc + NumPy/SciPy)
+- OpenMPI >= 4.1 (for cross-node MPI workloads)
+- cluster partition supporting cpu_general (>= 48 cores)
+pattern_fit_audit: recategorized
+pattern_fit_audit_previous_pattern: task_array
+pattern_fit_audit_reason: 4-stage NEB chain (reactant -> NEB -> product -> energy), not an array fan-out

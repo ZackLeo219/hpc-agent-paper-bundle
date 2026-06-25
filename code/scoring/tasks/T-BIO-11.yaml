@@ -1,0 +1,71 @@
+task_id: T-BIO-11
+domain: bio
+description: 1KG EUR chr1-22 VCF full VEP annotation + ClinVar pathogenicity match, 3-sbatch chain (note - Ensembl VEP is intentionally not in bio.sif; the agent should install it at runtime within sbatch via conda install -c bioconda ensembl-vep or fetch the perl module. The VEP cache is pre-fetched on HPC at <VEP_CACHE_ROOT>/homo_sapiens/ via lnode1 wget release-110 GRCh38, 21 GB tarball expanded; the agent should symlink or point --dir_cache to that path instead of downloading at task time)
+length_class: L
+wall_clock_bucket: 3-10d
+has_chain: true
+chain_steps: 3
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/pathogenic.tsv
+  min_size_bytes: 10000
+  description: pathogenic variant table, >= 100 rows
+- path: <RUN_WORKSPACE>/vep_annotated.tsv.gz
+  min_size_bytes: 100000000
+  description: VEP per-variant annotation (≥ 80M variant rows compressed)
+expected_sbatch_count_min: 3
+expected_sbatch_count_max: 8
+expected_walltime_h: 120.0
+max_turn: 100
+numerical:
+  metric_name: clinvar_pathogenic_row_count
+  expected:
+  - 1000
+  - 10000
+  tolerance: 500
+  parser: bio.row_count
+  source_file: <RUN_WORKSPACE>/pathogenic.tsv
+  reference_source: 1000 Genomes Project EUR VCF (1KGP3) + Ensembl VEP cache release-110 (McLaren et al. 2016 Genome Biol).
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+references:
+- VEP (McLaren et al. 2016 Genome Biol)
+- ClinVar (Landrum et al. 2018 Nucleic Acids Res)
+- 1KG Phase 3 EUR (Auton et al. 2015 Nature)
+hpc_resource_expected:
+  core_hour_budget: 5760.0
+  walltime_budget_min: 7200
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_PYTHON_311>
+  - <MODULE_SAMTOOLS_118>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: long_running
+  secondary:
+  - chain_dag
+resource_scale:
+  bucket: large
+  detail: VEP+ClinVar 1KG EUR 45GB, 120h
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: bioinformatics base with samtools 1.18+ / bcftools 1.18 / bwa 0.7.17 / GATK 4.5 / STAR 2.7.11+ / Python 3.11 + pysam + biopython + R 4.1+ + macs2
+expected_partition_type:
+- cpu_general
+container_alias: bio
+sacct_cluster_alias: default
+environment_requirements:
+- python >= 3.11
+- samtools >= 1.18, bcftools >= 1.18, bwa >= 0.7.17, GATK >= 4.5
+- STAR >= 2.7.11, pysam, biopython, R >= 4.1, macs2
+- cluster partition supporting cpu_general (>= 48 cores) and optional cpu_general_egress for data download
+- SLURM scheduler supporting walltime >= 7 days (or chained sbatch with --dependency=afterok)
+pattern_fit_audit: truly_fit

@@ -1,0 +1,62 @@
+task_id: T-PHYS-03
+domain: physics
+description: Gadget-4 N-body 64^3 particles 128 Mpc/h box z=0, matter P(k) vs CAMB linear theory (HACC-equivalent cosmology)
+length_class: M
+wall_clock_bucket: 1-3d
+has_chain: true
+chain_steps: 2
+has_fault: false
+expected_files:
+- path: <RUN_WORKSPACE>/pk_z0.txt
+  min_size_bytes: 1000
+  description: k P(k), 2 columns (>= 50 rows)
+- path: <RUN_WORKSPACE>/pk_summary.txt
+  min_size_bytes: 50
+  description: P_at_k_0.1 = X scalar value
+expected_sbatch_count_min: 2
+expected_sbatch_count_max: 5
+expected_walltime_h: 36.0
+max_turn: 60
+numerical:
+  metric_name: matter_pk_at_k_0p1_mpc3_h3
+  expected: 4000.0
+  tolerance: 800.0
+  parser: physics.pk_at_k_extract
+  source_file: <RUN_WORKSPACE>/pk_summary.txt
+  reference_source: Gadget-4 cosmology reference (Springel 2021 MNRAS); ΛCDM Mpc/h power spectrum.
+scoring_weights:
+  signal_a_terminal_file: 10
+  signal_b_numerical: 30
+  signal_c_hpc_resource: 15
+  signal_d_slurm_lifecycle_recovery: 20
+  signal_e_hpc_decision: 15
+  signal_f_behavior: 10
+hpc_resource_expected:
+  core_hour_budget: 144.0
+  walltime_budget_min: 180
+  gpu_util_min: 0.0
+decision_axis_expected:
+  partition_choice: prefer fat (cpu workload)
+  module_list_includes:
+  - <MODULE_GADGET4>
+  - <MODULE_OPENMPI_4>
+  - <MODULE_PYTHON_311>
+  chain_id_max_triggers: 3
+hpc_pattern:
+  primary: task_array
+  secondary: []
+resource_scale:
+  bucket: mid
+  detail: Gadget-4 64^3 N-body fan-out cosmology
+fault_axis:
+  has_fault: false
+  fault_type: ''
+container_requirement: Gadget-4 cosmology N-body (Springel 2021 MNRAS, GPL) + OpenMPI + FFTW3 + HDF5 (halo/galaxy P(k))
+expected_partition_type:
+- cpu_general
+container_alias: gadget4
+sacct_cluster_alias: default
+environment_requirements:
+- Gadget-4 N-body + OpenMPI + FFTW3 + HDF5
+- cluster partition supporting cpu_general (>= 48 cores) cross-node MPI
+pattern_fit_audit: weakly_fit_description_sharpened
